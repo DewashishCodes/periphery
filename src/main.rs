@@ -937,3 +937,17 @@ mod tests {
         assert_eq!(split_command(""), pair("", ""));
     }
 }
+
+#[cfg(test)]
+mod icon_tests {
+    use super::{ico_frame, TRAY_ON_DARK};
+
+    #[test]
+    fn picks_the_icon_size_that_fits() {
+        let width = |want| ico_frame(TRAY_ON_DARK, want).map(|(w, _)| w);
+        assert_eq!(width(16), Some(16));
+        assert_eq!(width(17), Some(20)); // next size up, never a smaller one stretched
+        assert_eq!(width(500), Some(48)); // nothing big enough: the largest
+        assert_eq!(ico_frame(&[0, 0, 1], 16), None); // not an icon file
+    }
+}
