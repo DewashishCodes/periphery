@@ -22,3 +22,42 @@ const MUTED: Color32 = Color32::from_rgb(146, 146, 156);
 const OFF: Color32 = Color32::from_rgb(70, 70, 78);
 const WARN: Color32 = Color32::from_rgb(255, 120, 110);
 
+pub fn run() {
+    unsafe {
+        // Only one settings window: if it is already open, bring it forward.
+        let _mutex = CreateMutexW(None, false, w!("EdgeSlideSettingsWindow"));
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            if let Ok(hwnd) = FindWindowW(PCWSTR::null(), &HSTRING::from(SETTINGS_TITLE)) {
+                if IsIconic(hwnd).as_bool() {
+                    let _ = ShowWindow(hwnd, SW_RESTORE); // it was minimized
+                }
+                let _ = SetForegroundWindow(hwnd);
+            }
+            return;
+        }
+    }
+    // 0xAARRGGBB to RGBA bytes.
+    let rgba: Vec<u8> = shared::icon_pixels(true)
+        .iter()
+        .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, (p >> 24) as u8])
+        .collect();
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title(SETTINGS_TITLE)
+            .with_inner_size([440.0, 700.0])
+            .with_min_inner_size([440.0, 420.0])
+            .with_max_inner_size([440.0, 1400.0])
+            .with_maximize_button(false)
+            .with_icon(egui::IconData { rgba, width: 32, height: 32 }),
+        ..Default::default()
+    };
+    let _ = eframe::run_native(
+        SETTINGS_TITLE,
+        options,
+        Box::new(|cc| {
+            style(&cc.egui_ctx);
+            Ok(Box::new(App::new()))
+        }),
+    );
+}
+
