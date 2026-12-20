@@ -305,3 +305,29 @@ unsafe fn run_slot(slot: &Slot) {
     }
 }
 
+// ---- corner tap click guard ----
+// A tap on the pad is also a click. While a corner tap might still become a
+// double-tap we hold that click back, then either drop it (double-tap happened)
+// or play it back (it was just a normal tap).
+
+unsafe fn release_guard(replay: bool) {
+    CORNER_GUARD.store(false, Ordering::Relaxed);
+    let sw = SWALLOWED.swap(0, Ordering::Relaxed);
+    if replay {
+        if sw & 1 != 0 {
+            mouse_button(MOUSEEVENTF_LEFTDOWN);
+        }
+        if sw & 2 != 0 {
+            mouse_button(MOUSEEVENTF_LEFTUP);
+        }
+    }
+}
+
+// The first tap turned out to be a plain single tap.
+unsafe fn settle_single_tap(s: &mut State) {
+    if s.last_tap.take().is_some() {
+        let _ = KillTimer(s.hwnd, TIMER_SINGLE_TAP);
+        release_guard(true);
+    }
+}
+
