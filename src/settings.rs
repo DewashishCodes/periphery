@@ -61,3 +61,24 @@ pub fn run() {
     );
 }
 
+fn style(ctx: &egui::Context) {
+    let mut v = egui::Visuals::dark();
+    v.panel_fill = BG;
+    v.window_fill = CARD;
+    v.extreme_bg_color = Color32::from_rgb(12, 12, 14); // text boxes
+    v.selection.bg_fill = ACCENT;
+    v.selection.stroke = Stroke::new(1.0_f32, Color32::WHITE);
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, LINE);
+    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.rounding = Rounding::same(6.0);
+    }
+    v.widgets.inactive.weak_bg_fill = Color32::from_rgb(40, 40, 46);
+    v.widgets.inactive.bg_fill = Color32::from_rgb(40, 40, 46);
+    ctx.set_visuals(v);
+    ctx.style_mut(|s| {
+        s.spacing.item_spacing = egui::vec2(8.0, 8.0);
+        s.spacing.button_padding = egui::vec2(10.0, 5.0);
+        s.spacing.interact_size.y = 26.0;
+    });
+}
+
