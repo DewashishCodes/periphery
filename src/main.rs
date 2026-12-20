@@ -407,3 +407,17 @@ unsafe fn slide_level(s: &mut State, y: f32) -> Option<i32> {
     Some(target)
 }
 
+fn corner_at(x: f32, y: f32) -> Option<usize> {
+    let left = x < CORNER_X;
+    let right = x > 1.0 - CORNER_X;
+    let top = y < CORNER_Y;
+    let bottom = y > 1.0 - CORNER_Y;
+    match (left, right, top, bottom) {
+        (true, _, true, _) => Some(0),
+        (_, true, true, _) => Some(1),
+        (true, _, _, true) => Some(2),
+        (_, true, _, true) => Some(3),
+        _ => None,
+    }
+}
+
