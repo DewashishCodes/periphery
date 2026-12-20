@@ -236,3 +236,41 @@ impl Config {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_then_load_gives_the_same_settings() {
+        // Every field differs from its default, so a field missing from either
+        // the writer or the reader makes this fail.
+        let c = Config {
+            enabled: false,
+            volume: false,
+            brightness: false,
+            windows: false,
+            tabs: false,
+            swap_sides: true,
+            hold_pointer: false,
+            fine_control: false,
+            precise: true,
+            edge: 2,
+            speed: 0,
+            corners: [
+                Slot::Keys("ctrl+shift+esc".into()),
+                Slot::Run("\"C:\\My Apps\\x.exe\" --a=b".into()),
+                Slot::Builtin(Action::Lock),
+                Slot::Builtin(Action::Mute),
+            ],
+        };
+        assert_eq!(Config::from_text(&c.to_text()), c);
+    }
+
+    #[test]
+    fn bad_lines_keep_the_defaults() {
+        let c = Config::from_text("edge=99\nspeed=fast\ncorner_top_left=unknown\nnonsense\n");
+        assert_eq!(c.edge, 2);
+        assert_eq!(c.speed, 1);
+        assert_eq!(c.corners, Config::default().corners);
+    }
+}
