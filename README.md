@@ -88,3 +88,7 @@ understood.
 
 The icons and wordmark are in `assets/`. See `assets/README.md` for which file
 is used where.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
