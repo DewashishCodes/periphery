@@ -71,3 +71,31 @@ pub fn notify_tray_app() {
     }
 }
 
+/// The app icon as 32 x 32 pixels, 0xAARRGGBB: a touchpad with lit edges.
+/// Grey when the app is turned off.
+pub fn icon_pixels(enabled: bool) -> Vec<u32> {
+    const N: i32 = 32;
+    let (edge, inner): (u32, u32) =
+        if enabled { (0xFF4C8DFF, 0xFF16264A) } else { (0xFF9A9A9A, 0xFF3A3A3A) };
+    let inside = |x: i32, y: i32, x0: i32, y0: i32, x1: i32, y1: i32, r: i32| {
+        if x < x0 || x > x1 || y < y0 || y > y1 {
+            return false;
+        }
+        let dx = (x0 + r - x).max(x - (x1 - r)).max(0);
+        let dy = (y0 + r - y).max(y - (y1 - r)).max(0);
+        dx * dx + dy * dy <= r * r
+    };
+    let mut px = vec![0u32; (N * N) as usize];
+    for y in 0..N {
+        for x in 0..N {
+            px[(y * N + x) as usize] = if inside(x, y, 6, 9, 25, 22, 2) {
+                inner
+            } else if inside(x, y, 2, 5, 29, 26, 5) {
+                edge
+            } else {
+                0
+            };
+        }
+    }
+    px
+}
