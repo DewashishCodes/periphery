@@ -611,3 +611,41 @@ unsafe fn sync_hook() {
     }
 }
 
+// ---- tray icon and menu ----
+
+unsafe fn make_icon(enabled: bool) -> HICON {
+    let px = shared::icon_pixels(enabled);
+    let color = CreateBitmap(32, 32, 1, 32, Some(px.as_ptr() as *const c_void));
+    let mask_bits = vec![0u8; 32 * 32 / 8];
+    let mask = CreateBitmap(32, 32, 1, 1, Some(mask_bits.as_ptr() as *const c_void));
+    let info = ICONINFO { fIcon: TRUE, xHotspot: 0, yHotspot: 0, hbmMask: mask, hbmColor: color };
+    let icon = CreateIconIndirect(&info).unwrap_or_default();
+    let _ = DeleteObject(color);
+    let _ = DeleteObject(mask);
+    icon
+}
+
+unsafe fn tray(hwnd: HWND, action: NOTIFY_ICON_MESSAGE, enabled: bool) {
+    let mut nid = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd,
+        uID: 1,
+        uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
+        uCallbackMessage: WM_TRAY,
+        hIcon: make_icon(enabled),
+        ..Default::default()
+    };
+    let tip = if !touchpad::present() {
+        "Edge Slide: no precision touchpad found"
+    } else if enabled {
+        "Edge Slide"
+    } else {
+        "Edge Slide (off)"
+    };
+    for (dst, src) in nid.szTip.iter_mut().zip(tip.encode_utf16()) {
+        *dst = src;
+    }
+    let _ = Shell_NotifyIconW(action, &nid);
+    let _ = DestroyIcon(nid.hIcon);
+}
+
