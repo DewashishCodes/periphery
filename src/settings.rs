@@ -281,3 +281,13 @@ impl App {
         });
     }
 
+    fn general(&mut self, ui: &mut egui::Ui) {
+        card(ui, "GENERAL", |ui| {
+            row(ui, "Start with Windows", "Run Edge Slide when you sign in", |ui| {
+                if toggle(ui, &mut self.autostart).changed() {
+                    shared::set_autostart(self.autostart);
+                }
+            });
+        });
+    }
+
