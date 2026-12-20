@@ -25,7 +25,7 @@ const WARN: Color32 = Color32::from_rgb(255, 120, 110);
 pub fn run() {
     unsafe {
         // Only one settings window: if it is already open, bring it forward.
-        let _mutex = CreateMutexW(None, false, w!("EdgeSlideSettingsWindow"));
+        let _mutex = CreateMutexW(None, false, w!("PeripherySettingsWindow"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
             if let Ok(hwnd) = FindWindowW(PCWSTR::null(), &HSTRING::from(SETTINGS_TITLE)) {
                 if IsIconic(hwnd).as_bool() {
