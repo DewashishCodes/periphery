@@ -191,3 +191,44 @@ unsafe fn speaker() -> Option<IAudioEndpointVolume> {
     device.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None).ok()
 }
 
+// ---- synthetic keys and clicks ----
+
+fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
+                ..Default::default()
+            },
+        },
+    }
+}
+
+unsafe fn send(inputs: &[INPUT]) {
+    SendInput(inputs, size_of::<INPUT>() as i32);
+}
+
+unsafe fn tap_key(vk: VIRTUAL_KEY, times: i32) {
+    for _ in 0..times {
+        send(&[key(vk, false), key(vk, true)]);
+    }
+}
+
+// Press the modifiers, tap the key, release the modifiers.
+unsafe fn chord(mods: &[VIRTUAL_KEY], vk: VIRTUAL_KEY) {
+    let mut seq: Vec<INPUT> = mods.iter().map(|m| key(*m, false)).collect();
+    seq.push(key(vk, false));
+    seq.push(key(vk, true));
+    seq.extend(mods.iter().rev().map(|m| key(*m, true)));
+    send(&seq);
+}
+
+unsafe fn mouse_button(flags: MOUSE_EVENT_FLAGS) {
+    send(&[INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, ..Default::default() } },
+    }]);
+}
+
