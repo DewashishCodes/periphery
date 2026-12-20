@@ -193,3 +193,25 @@ unsafe fn draw(o: &Osd, volume: bool, level: i32) {
     }
 }
 
+unsafe fn present(o: &Osd) {
+    let size = SIZE { cx: o.w, cy: o.h };
+    let origin = POINT::default();
+    let blend = BLENDFUNCTION {
+        BlendOp: 0, // AC_SRC_OVER
+        BlendFlags: 0,
+        SourceConstantAlpha: o.alpha,
+        AlphaFormat: 1, // AC_SRC_ALPHA
+    };
+    let _ = UpdateLayeredWindow(
+        o.hwnd,
+        None,
+        Some(&o.pos),
+        Some(&size),
+        o.dc,
+        Some(&origin),
+        COLORREF(0),
+        Some(&blend),
+        ULW_ALPHA,
+    );
+}
+
