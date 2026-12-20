@@ -8,7 +8,7 @@ use windows::Win32::System::Registry::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const APP_NAME: PCWSTR = w!("Periphery"); // also the tray app's window class
-pub const SETTINGS_TITLE: &str = "Edge Slide settings";
+pub const SETTINGS_TITLE: &str = "Periphery settings";
 /// Sent to the tray app's window when the settings file has changed.
 pub const WM_RELOAD: u32 = WM_APP + 3;
 
