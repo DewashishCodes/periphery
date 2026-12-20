@@ -783,3 +783,91 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     DefWindowProcW(hwnd, msg, wp, lp)
 }
 
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--settings") {
+        settings::run();
+        return Ok(());
+    }
+    unsafe {
+        DEBUG.store(args.iter().any(|a| a == "--debug"), Ordering::Relaxed);
+        // Draw at the screen's real pixel size so the level bar is sharp.
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let hinst = GetModuleHandleW(None)?;
+
+        // --osd-test volume|brightness LEVEL left|right : show the level bar for a few seconds.
+        if let Some(i) = args.iter().position(|a| a == "--osd-test") {
+            osd::init(hinst.into(), HWND::default());
+            let arg = |n: usize| args.get(i + n).map(String::as_str).unwrap_or("");
+            osd::show(arg(1) != "brightness", arg(2).parse().unwrap_or(62), arg(3) != "left");
+            std::thread::sleep(std::time::Duration::from_secs(4));
+            return Ok(());
+        }
+
+        // Only one copy at a time: two copies would double every gesture.
+        let _mutex = CreateMutexW(None, false, w!("EdgeSlideSingleInstance"))?;
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            return Ok(());
+        }
+
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(wndproc),
+            hInstance: hinst.into(),
+            lpszClassName: APP_NAME,
+            ..Default::default()
+        };
+        RegisterClassW(&wc);
+        // A normal window that is never shown. It owns the tray icon and its menu.
+        let hwnd = CreateWindowExW(
+            WS_EX_TOOLWINDOW,
+            APP_NAME,
+            APP_NAME,
+            WS_POPUP,
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            hinst,
+            None,
+        )?;
+        osd::init(hinst.into(), hwnd);
+        let cfg = Config::load();
+        let enabled = cfg.enabled;
+        STATE.set(Some(State {
+            hwnd,
+            cfg,
+            mode: Mode::Idle,
+            start: (0.0, 0.0),
+            touch_began: 0,
+            steps_sent: 0,
+            level: 0.0,
+            last_level: -1,
+            last_y: 0.0,
+            slide_right: true,
+            volume: None,
+            last_tap: None,
+        }));
+
+        // Usage page 0x0D (digitizer), usage 0x05 (touch pad). INPUTSINK = receive without focus.
+        let rid = RAWINPUTDEVICE {
+            usUsagePage: 0x0D,
+            usUsage: 0x05,
+            dwFlags: RIDEV_INPUTSINK,
+            hwndTarget: hwnd,
+        };
+        RegisterRawInputDevices(&[rid], size_of::<RAWINPUTDEVICE>() as u32)?;
+
+        TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), Ordering::Relaxed);
+        tray(hwnd, NIM_ADD, enabled);
+
+        let mut msg = MSG::default();
+        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            DispatchMessageW(&msg);
+        }
+    }
+    Ok(())
+}
+
