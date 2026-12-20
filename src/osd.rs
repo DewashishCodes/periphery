@@ -215,3 +215,42 @@ unsafe fn present(o: &Osd) {
     );
 }
 
+/// Show the bar, or update it if already showing. `right` picks the screen side.
+pub unsafe fn show(volume: bool, level: i32, right: bool) {
+    OSD.with(|cell| {
+        let Ok(mut guard) = cell.try_borrow_mut() else { return };
+        let Some(o) = guard.as_mut() else { return };
+        let _ = KillTimer(o.owner, TIMER_HIDE);
+        let _ = KillTimer(o.owner, TIMER_FADE);
+
+        // Show on the screen the pointer is on, at that screen's scale.
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        let monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY);
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let _ = GetMonitorInfoW(monitor, &mut mi);
+        let area = mi.rcWork;
+        let (mut dpi, mut dpi_y) = (96u32, 96u32);
+        let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut dpi_y);
+        let scale = dpi as f32 / 96.0;
+        if scale != o.scale {
+            resize(o, scale);
+        }
+        if o.bits.is_null() {
+            return;
+        }
+        let margin = (24.0 * o.scale) as i32;
+        o.pos = POINT {
+            x: if right { area.right - o.w - margin } else { area.left + margin },
+            y: (area.top + area.bottom - o.h) / 2,
+        };
+        o.alpha = 255;
+        draw(o, volume, level.clamp(0, 100));
+        present(o);
+        if !o.visible {
+            let _ = ShowWindow(o.hwnd, SW_SHOWNOACTIVATE);
+            o.visible = true;
+        }
+    });
+}
+
