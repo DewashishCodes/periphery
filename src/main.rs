@@ -87,3 +87,41 @@ macro_rules! debug {
     };
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Kind {
+    Volume,
+    Brightness,
+    Windows,
+    Tabs,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Mode {
+    Idle, // no finger down
+    // Finger landed somewhere interesting and has not moved enough yet.
+    // corner is 0 top left, 1 top right, 2 bottom left, 3 bottom right.
+    Pending { corner: Option<usize>, vertical: Option<Kind>, horizontal: Option<Kind> },
+    Active(Kind), // sliding
+    Ignored,      // this touch is ordinary pointer use
+}
+
+struct State {
+    hwnd: HWND,
+    cfg: Config,
+    mode: Mode,
+    start: (f32, f32),
+    touch_began: u32, // message time in ms
+    steps_sent: i32,  // windows or tabs moved so far in this slide
+    // Volume and brightness slides.
+    level: f32,      // current level, 0 to 100, kept as a fraction for fine control
+    last_level: i32, // level as last applied, -1 = this cannot be controlled
+    last_y: f32,     // finger position at the previous report
+    slide_right: bool, // which side of the pad the slide is on
+    volume: Option<IAudioEndpointVolume>, // the speaker being changed
+    last_tap: Option<usize>, // corner of the first tap of a possible double-tap
+}
+
+thread_local! {
+    static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+}
+
