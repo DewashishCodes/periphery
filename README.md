@@ -43,3 +43,11 @@ menu with an on and off switch.
 - **Start with Windows:** run Periphery when you sign in.
 
 Settings are saved in `%APPDATA%\Periphery\config.txt`.
+
+## What you need
+
+- Windows 10 or 11.
+- A laptop with a Precision Touchpad. Most laptops from the last few years
+  have one. Periphery tells you in its tray tooltip if it cannot find one.
+
+Brightness works on the built-in screen only, not on external monitors.
