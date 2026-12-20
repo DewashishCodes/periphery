@@ -281,3 +281,27 @@ fn launch(command: &str, fallback: Option<&'static str>) {
     });
 }
 
+unsafe fn run_slot(slot: &Slot) {
+    match slot {
+        Slot::Keys(text) => {
+            if let Some((mods, vk)) = keys::parse(text) {
+                chord(&mods, vk);
+            }
+        }
+        Slot::Run(command) => launch(command, None),
+        Slot::Builtin(a) => match a {
+            Action::Nothing => {}
+            Action::Terminal => launch(APP_TERMINAL, Some("cmd.exe")), // no Windows Terminal: plain prompt
+            Action::Screenshot => chord(&[VK_LWIN, VK_SHIFT], VK_S), // snipping overlay
+            Action::Claude => launch(APP_CLAUDE, None),
+            Action::TaskView => chord(&[VK_LWIN], VK_TAB),
+            Action::Mute => tap_key(VK_VOLUME_MUTE, 1),
+            Action::PlayPause => tap_key(VK_MEDIA_PLAY_PAUSE, 1),
+            Action::ShowDesktop => chord(&[VK_LWIN], VK_D),
+            Action::Lock => {
+                let _ = LockWorkStation();
+            }
+        },
+    }
+}
+
