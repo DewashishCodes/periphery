@@ -26,3 +26,51 @@ pub fn parse(text: &str) -> Option<(Vec<VIRTUAL_KEY>, VIRTUAL_KEY)> {
     Some((mods, key?))
 }
 
+fn named(t: &str) -> Option<VIRTUAL_KEY> {
+    let b = t.as_bytes();
+    if b.len() == 1 && (b[0].is_ascii_lowercase() || b[0].is_ascii_digit()) {
+        return Some(VIRTUAL_KEY(b[0].to_ascii_uppercase() as u16)); // letters and digits
+    }
+    if let Some(n) = t.strip_prefix('f').and_then(|n| n.parse::<u16>().ok()) {
+        if (1..=24).contains(&n) {
+            return Some(VIRTUAL_KEY(VK_F1.0 + n - 1));
+        }
+    }
+    Some(match t {
+        "tab" => VK_TAB,
+        "enter" | "return" => VK_RETURN,
+        "esc" | "escape" => VK_ESCAPE,
+        "space" => VK_SPACE,
+        "backspace" => VK_BACK,
+        "del" | "delete" => VK_DELETE,
+        "ins" | "insert" => VK_INSERT,
+        "home" => VK_HOME,
+        "end" => VK_END,
+        "pgup" | "pageup" => VK_PRIOR,
+        "pgdn" | "pagedown" => VK_NEXT,
+        "up" | "arrowup" => VK_UP,
+        "down" | "arrowdown" => VK_DOWN,
+        "left" | "arrowleft" => VK_LEFT,
+        "right" | "arrowright" => VK_RIGHT,
+        "printscreen" | "prtsc" => VK_SNAPSHOT,
+        "minus" | "-" => VK_OEM_MINUS,
+        "plus" | "equals" | "=" => VK_OEM_PLUS,
+        "comma" | "," => VK_OEM_COMMA,
+        "period" | "." => VK_OEM_PERIOD,
+        "slash" | "/" => VK_OEM_2,
+        "semicolon" | ";" => VK_OEM_1,
+        "backtick" | "`" => VK_OEM_3,
+        "openbracket" | "[" => VK_OEM_4,
+        "backslash" | "\\" => VK_OEM_5,
+        "closebracket" | "]" => VK_OEM_6,
+        "quote" | "'" => VK_OEM_7,
+        "playpause" => VK_MEDIA_PLAY_PAUSE,
+        "next" | "nexttrack" => VK_MEDIA_NEXT_TRACK,
+        "prev" | "previous" | "prevtrack" => VK_MEDIA_PREV_TRACK,
+        "mute" => VK_VOLUME_MUTE,
+        "volup" => VK_VOLUME_UP,
+        "voldown" => VK_VOLUME_DOWN,
+        _ => return None,
+    })
+}
+
