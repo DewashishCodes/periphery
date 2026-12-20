@@ -62,3 +62,22 @@ pub fn present() -> bool {
     }
 }
 
+unsafe fn preparsed(dev: HANDLE) -> Option<Vec<u64>> {
+    let mut size = 0u32;
+    GetRawInputDeviceInfoW(dev, RIDI_PREPARSEDDATA, None, &mut size);
+    if size == 0 {
+        return None;
+    }
+    let mut buf = vec![0u64; (size as usize + 7) / 8];
+    let got = GetRawInputDeviceInfoW(
+        dev,
+        RIDI_PREPARSEDDATA,
+        Some(buf.as_mut_ptr() as *mut c_void),
+        &mut size,
+    );
+    if got == u32::MAX || got == 0 {
+        return None;
+    }
+    Some(buf)
+}
+
