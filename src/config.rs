@@ -60,3 +60,46 @@ impl Action {
     }
 }
 
+/// What a corner double-tap does: a built-in action or one of the user's own.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Slot {
+    Builtin(Action),
+    Keys(String), // a keyboard shortcut, such as "ctrl+shift+esc"
+    Run(String),  // an app, file or web address to open, with optional arguments
+}
+
+impl Slot {
+    pub fn is_nothing(&self) -> bool {
+        match self {
+            Slot::Builtin(a) => *a == Action::Nothing,
+            Slot::Keys(s) | Slot::Run(s) => s.trim().is_empty(),
+        }
+    }
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            Slot::Builtin(a) => a.label(),
+            Slot::Keys(_) => "Keyboard shortcut",
+            Slot::Run(_) => "Open app or file",
+        }
+    }
+
+    fn to_text(&self) -> String {
+        match self {
+            Slot::Builtin(a) => a.name().to_string(),
+            Slot::Keys(s) => format!("keys:{s}"),
+            Slot::Run(s) => format!("run:{s}"),
+        }
+    }
+
+    fn from_text(v: &str) -> Option<Slot> {
+        if let Some(s) = v.strip_prefix("keys:") {
+            return Some(Slot::Keys(s.to_string()));
+        }
+        if let Some(s) = v.strip_prefix("run:") {
+            return Some(Slot::Run(s.to_string()));
+        }
+        Action::ALL.into_iter().find(|a| a.name() == v).map(Slot::Builtin)
+    }
+}
+
