@@ -806,7 +806,7 @@ fn main() -> Result<()> {
         }
 
         // Only one copy at a time: two copies would double every gesture.
-        let _mutex = CreateMutexW(None, false, w!("EdgeSlideSingleInstance"))?;
+        let _mutex = CreateMutexW(None, false, w!("PeripherySingleInstance"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             return Ok(());
         }
