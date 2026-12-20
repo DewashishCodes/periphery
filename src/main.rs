@@ -681,3 +681,17 @@ unsafe fn show_menu(hwnd: HWND, enabled: bool) -> u32 {
     cmd.0 as u32
 }
 
+unsafe fn set_enabled(hwnd: HWND, toggle: bool) {
+    let enabled = STATE.with_borrow_mut(|s| {
+        let cfg = &mut s.as_mut()?.cfg;
+        if toggle {
+            cfg.enabled ^= true;
+            cfg.save();
+        }
+        Some(cfg.enabled)
+    });
+    if let Some(enabled) = enabled {
+        tray(hwnd, NIM_MODIFY, enabled);
+    }
+}
+
