@@ -81,3 +81,52 @@ unsafe fn preparsed(dev: HANDLE) -> Option<Vec<u64>> {
     Some(buf)
 }
 
+// One entry per finger slot (link collection) that reports X and Y.
+unsafe fn axes(ppd: PHIDP_PREPARSED_DATA) -> Vec<Axis> {
+    let mut caps = HIDP_CAPS::default();
+    if HidP_GetCaps(ppd, &mut caps) != HIDP_STATUS_SUCCESS {
+        return vec![];
+    }
+    let mut n = caps.NumberInputValueCaps;
+    let mut vcs = vec![HIDP_VALUE_CAPS::default(); n as usize];
+    if n == 0 || HidP_GetValueCaps(HidP_Input, vcs.as_mut_ptr(), &mut n, ppd) != HIDP_STATUS_SUCCESS
+    {
+        return vec![];
+    }
+    let mut out: Vec<Axis> = vec![];
+    for vc in &vcs[..n as usize] {
+        if vc.UsagePage != 0x01 {
+            continue;
+        }
+        let usage = if vc.IsRange.as_bool() {
+            vc.Anonymous.Range.UsageMin
+        } else {
+            vc.Anonymous.NotRange.Usage
+        };
+        if usage != 0x30 && usage != 0x31 {
+            continue;
+        }
+        let idx = match out.iter().position(|a| a.link == vc.LinkCollection) {
+            Some(i) => i,
+            None => {
+                out.push(Axis { link: vc.LinkCollection, x_max: 0, y_max: 0, has_confidence: false });
+                out.len() - 1
+            }
+        };
+        if usage == 0x30 {
+            out[idx].x_max = vc.LogicalMax;
+        } else {
+            out[idx].y_max = vc.LogicalMax;
+        }
+    }
+    out.retain(|a| a.x_max > 0 && a.y_max > 0);
+    for a in &mut out {
+        // Does this finger slot report confidence (0x0D / 0x47)?
+        let mut cap = [HIDP_BUTTON_CAPS::default()];
+        let mut len = 1u16;
+        let st = HidP_GetSpecificButtonCaps(HidP_Input, 0x0D, a.link, 0x47, cap.as_mut_ptr(), &mut len, ppd);
+        a.has_confidence = st == HIDP_STATUS_SUCCESS && len > 0;
+    }
+    out
+}
+
