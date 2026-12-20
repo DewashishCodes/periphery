@@ -43,3 +43,26 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use config::{Action, Config, Slot};
 use shared::{APP_NAME, WM_RELOAD};
 
+// ---- tuning that is not in the settings window ----
+
+const CORNER_X: f32 = 0.13; // corner tap zone, fraction of pad width
+const CORNER_Y: f32 = 0.22; // and of pad height
+const DEADZONE: f32 = 0.03; // travel needed before a touch counts as a slide
+const FINE_RATE: f32 = 0.25; // fine control: each bit of travel counts a quarter
+const TAP_MAX: u32 = 250; // ms, longest touch that is a tap
+const DOUBLE_TAP_MS: u32 = 450; // wait for the second tap
+const AFTER_ACTION_MS: u32 = 350; // keep eating the second tap's click
+
+const APP_TERMINAL: &str = "shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App";
+const APP_CLAUDE: &str = "shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude";
+
+const WM_CORNER_ACTION: u32 = WM_APP + 1; // wparam = corner number
+const WM_TRAY: u32 = WM_APP + 2; // tray icon was clicked
+const TIMER_SINGLE_TAP: usize = 1; // no second tap came: give the click back
+const TIMER_GUARD_OFF: usize = 2; // action fired: stop eating clicks
+
+// Tray menu command numbers.
+const CMD_ENABLED: u32 = 1;
+const CMD_SETTINGS: u32 = 2;
+const CMD_QUIT: u32 = 3;
+
