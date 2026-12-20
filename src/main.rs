@@ -421,3 +421,150 @@ fn corner_at(x: f32, y: f32) -> Option<usize> {
     }
 }
 
+// Called once per touchpad report with the fingers that are down.
+// The time passed in is when the touch happened (message time), not when we got
+// to it, so a busy moment cannot turn a quick tap into a long hold.
+unsafe fn on_frame(s: &mut State, contacts: &[(f32, f32)], now: u32) {
+    let held = now.wrapping_sub(s.touch_began);
+    if contacts.is_empty() {
+        // Finger lifted.
+        let was = s.mode;
+        debug!("lift  after {held} ms, mode {was:?}, waiting for second tap in {:?}", s.last_tap);
+        end_touch(s);
+        s.mode = Mode::Idle;
+        if let Mode::Pending { corner: Some(c), .. } = was {
+            if held <= TAP_MAX {
+                if s.last_tap == Some(c) {
+                    // Second tap in the same corner.
+                    s.last_tap = None;
+                    let _ = KillTimer(s.hwnd, TIMER_SINGLE_TAP);
+                    SetTimer(s.hwnd, TIMER_GUARD_OFF, AFTER_ACTION_MS, None);
+                    debug!("ACTION corner {c}: {:?}", s.cfg.corners[c]);
+                    // Run it from the message loop, not from here: an action can
+                    // deliver new touch messages while our state is still in use.
+                    let _ = PostMessageW(s.hwnd, WM_CORNER_ACTION, WPARAM(c), LPARAM(0));
+                } else {
+                    s.last_tap = Some(c);
+                    SetTimer(s.hwnd, TIMER_SINGLE_TAP, DOUBLE_TAP_MS, None);
+                }
+            } else {
+                settle_single_tap(s);
+                release_guard(true);
+            }
+        }
+        return;
+    }
+    if contacts.len() > 1 {
+        if s.mode != Mode::Ignored {
+            debug!("{} fingers seen, touch ignored", contacts.len());
+        }
+        // Two-finger scroll and other gestures are never ours.
+        end_touch(s);
+        settle_single_tap(s);
+        release_guard(true);
+        s.mode = Mode::Ignored;
+        return;
+    }
+    let (x, y) = contacts[0];
+    match s.mode {
+        Mode::Idle => {
+            s.start = (x, y);
+            s.touch_began = now;
+            let cfg = &s.cfg;
+            let on = cfg.enabled;
+            // A corner only counts if it has an action.
+            let corner = corner_at(x, y).filter(|c| on && !cfg.corners[*c].is_nothing());
+            let (right, left) = if cfg.swap_sides {
+                (Kind::Brightness, Kind::Volume)
+            } else {
+                (Kind::Volume, Kind::Brightness)
+            };
+            let allowed = |k: Kind| {
+                on && match k {
+                    Kind::Volume => cfg.volume,
+                    Kind::Brightness => cfg.brightness,
+                    Kind::Windows => cfg.windows,
+                    Kind::Tabs => cfg.tabs,
+                }
+            };
+            let vertical = if x > 1.0 - cfg.edge_x() {
+                Some(right)
+            } else if x < cfg.edge_x() {
+                Some(left)
+            } else {
+                None
+            }
+            .filter(|k| allowed(*k));
+            let horizontal = if y > 1.0 - cfg.edge_bottom() {
+                Some(Kind::Windows)
+            } else if y < cfg.edge_top() {
+                Some(Kind::Tabs)
+            } else {
+                None
+            }
+            .filter(|k| allowed(*k));
+            debug!("down  x={x:.3} y={y:.3} corner {corner:?}");
+            // A touch anywhere other than the same corner ends the double-tap wait.
+            if s.last_tap.is_some() && s.last_tap != corner {
+                settle_single_tap(s);
+            }
+            if corner.is_some() {
+                CORNER_GUARD.store(true, Ordering::Relaxed);
+            }
+            s.mode = if corner.is_none() && vertical.is_none() && horizontal.is_none() {
+                Mode::Ignored
+            } else {
+                Mode::Pending { corner, vertical, horizontal }
+            };
+        }
+        Mode::Pending { corner, vertical, horizontal } => {
+            let (dx, dy) = ((x - s.start.0).abs(), (y - s.start.1).abs());
+            let moved = dx > DEADZONE || dy > DEADZONE;
+            if corner.is_some() && (moved || held > TAP_MAX) {
+                debug!("not a tap: moved dx={dx:.3} dy={dy:.3}, held {held} ms");
+                // Not a tap any more: hand back any click we were holding.
+                settle_single_tap(s);
+                release_guard(true);
+                s.mode = Mode::Pending { corner: None, vertical, horizontal };
+            }
+            if moved {
+                match (vertical, horizontal) {
+                    (Some(k), _) if dy > dx => begin_slide(s, k, (x, y)),
+                    (_, Some(k)) if dx >= dy => begin_slide(s, k, (x, y)),
+                    _ => s.mode = Mode::Ignored,
+                }
+            }
+        }
+        Mode::Active(Kind::Volume) => {
+            if let Some(target) = slide_level(s, y) {
+                if let Some(v) = &s.volume {
+                    let _ = v.SetMasterVolumeLevelScalar(target as f32 / 100.0, std::ptr::null());
+                    if target > 0 {
+                        let _ = v.SetMute(false, std::ptr::null());
+                    }
+                }
+                osd::show(true, target, s.slide_right);
+            }
+        }
+        Mode::Active(Kind::Brightness) => {
+            if let Some(target) = slide_level(s, y) {
+                set_brightness(target);
+                osd::show(false, target, s.slide_right);
+            }
+        }
+        Mode::Active(Kind::Windows) | Mode::Active(Kind::Tabs) => {
+            // Alt or Ctrl is already held. Right = Tab, left = Shift+Tab.
+            let steps = ((x - s.start.0) / s.cfg.switch_step()) as i32;
+            let diff = steps - s.steps_sent;
+            for _ in 0..diff {
+                tap_key(VK_TAB, 1);
+            }
+            for _ in 0..-diff {
+                chord(&[VK_SHIFT], VK_TAB);
+            }
+            s.steps_sent = steps;
+        }
+        Mode::Ignored => {}
+    }
+}
+
