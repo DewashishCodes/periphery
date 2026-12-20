@@ -146,7 +146,7 @@ impl App {
     fn header(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("Edge Slide").size(22.0).strong().color(Color32::WHITE));
+                ui.label(RichText::new("Periphery").size(22.0).strong().color(Color32::WHITE));
                 let (note, color) = if !self.has_touchpad {
                     ("No precision touchpad found on this PC, so gestures cannot work.", WARN)
                 } else if self.cfg.enabled {
@@ -283,7 +283,7 @@ impl App {
 
     fn general(&mut self, ui: &mut egui::Ui) {
         card(ui, "GENERAL", |ui| {
-            row(ui, "Start with Windows", "Run Edge Slide when you sign in", |ui| {
+            row(ui, "Start with Windows", "Run Periphery when you sign in", |ui| {
                 if toggle(ui, &mut self.autostart).changed() {
                     shared::set_autostart(self.autostart);
                 }
