@@ -636,11 +636,11 @@ unsafe fn tray(hwnd: HWND, action: NOTIFY_ICON_MESSAGE, enabled: bool) {
         ..Default::default()
     };
     let tip = if !touchpad::present() {
-        "Edge Slide: no precision touchpad found"
+        "Periphery: no precision touchpad found"
     } else if enabled {
-        "Edge Slide"
+        "Periphery"
     } else {
-        "Edge Slide (off)"
+        "Periphery (off)"
     };
     for (dst, src) in nid.szTip.iter_mut().zip(tip.encode_utf16()) {
         *dst = src;
