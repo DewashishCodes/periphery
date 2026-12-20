@@ -135,3 +135,18 @@ unsafe fn resize(o: &mut Osd, scale: f32) {
     o.font_glyph = font((17.0 * scale) as i32, 400, "Segoe MDL2 Assets");
 }
 
+// How much of the pixel centred at (px, py) a rounded rectangle covers, 0 to 1.
+fn rounded(px: f32, py: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> f32 {
+    let cx = px.clamp(x0 + r, x1 - r);
+    let cy = py.clamp(y0 + r, y1 - r);
+    let d = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt() - r;
+    (0.5 - d).clamp(0.0, 1.0)
+}
+
+unsafe fn text(o: &Osd, f: HFONT, s: &str, top: f32, bottom: f32) {
+    SelectObject(o.dc, f);
+    let mut wide: Vec<u16> = s.encode_utf16().collect();
+    let mut rect = RECT { left: 0, top: top as i32, right: o.w, bottom: bottom as i32 };
+    DrawTextW(o.dc, &mut wide, &mut rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP);
+}
+
