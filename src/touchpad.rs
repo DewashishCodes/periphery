@@ -130,3 +130,69 @@ unsafe fn axes(ppd: PHIDP_PREPARSED_DATA) -> Vec<Axis> {
     out
 }
 
+/// The frames in one WM_INPUT message. A frame is the list of fingers touching
+/// the pad at one moment; an empty frame means the last finger lifted.
+/// None if the message is not a touchpad report.
+pub unsafe fn read(h: HRAWINPUT) -> Option<Vec<Vec<(f32, f32)>>> {
+    let hdr = size_of::<RAWINPUTHEADER>() as u32;
+    let mut size = 0u32;
+    GetRawInputData(h, RID_INPUT, None, &mut size, hdr);
+    if size == 0 {
+        return None;
+    }
+    let mut buf = vec![0u64; (size as usize + 7) / 8];
+    if GetRawInputData(h, RID_INPUT, Some(buf.as_mut_ptr() as *mut c_void), &mut size, hdr)
+        == u32::MAX
+    {
+        return None;
+    }
+    let raw = &*(buf.as_ptr() as *const RAWINPUT);
+    if raw.header.dwType != RIM_TYPEHID.0 {
+        return None;
+    }
+    let key = raw.header.hDevice.0 as isize;
+    DEVICES.with_borrow_mut(|devices| {
+        if !devices.contains_key(&key) {
+            let pp = preparsed(raw.header.hDevice)?;
+            let axes = axes(PHIDP_PREPARSED_DATA(pp.as_ptr() as isize));
+            devices.insert(key, Device { pp, axes, pending: vec![], remaining: 0 });
+        }
+        let d = devices.get_mut(&key)?;
+        if d.axes.is_empty() {
+            return None;
+        }
+        let ppd = PHIDP_PREPARSED_DATA(d.pp.as_ptr() as isize);
+        let slots = d.axes.len() as u32;
+
+        let hid = &raw.data.hid;
+        let len = hid.dwSizeHid as usize;
+        let base = hid.bRawData.as_ptr() as *mut u8;
+        let mut frames = vec![];
+        // One message can hold several reports. Each is handled by itself, so two
+        // reports of the same finger are never mistaken for two fingers.
+        for i in 0..hid.dwCount as usize {
+            let report = std::slice::from_raw_parts_mut(base.add(i * len), len);
+            // Contact count (0x0D / 0x54): how many contacts the frame has. It is
+            // set in the first report of a frame and zero in the ones that follow.
+            let mut count = 0u32;
+            if HidP_GetUsageValue(HidP_Input, 0x0D, 0, 0x54, &mut count, ppd, report)
+                != HIDP_STATUS_SUCCESS
+            {
+                frames.push(contacts_in(report, ppd, &d.axes)); // no count: one report, one frame
+                continue;
+            }
+            if count > 0 || d.remaining == 0 {
+                d.pending.clear();
+                d.remaining = count;
+            }
+            let found = contacts_in(report, ppd, &d.axes);
+            d.pending.extend(found);
+            d.remaining = d.remaining.saturating_sub(slots);
+            if d.remaining == 0 {
+                frames.push(std::mem::take(&mut d.pending));
+            }
+        }
+        Some(frames)
+    })
+}
+
