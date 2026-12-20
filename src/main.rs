@@ -1,4 +1,4 @@
-// Touchpad edge controls for Windows. Lives in the system tray.
+// Periphery: touchpad edge controls for Windows. Lives in the system tray.
 //   Right edge, slide up/down    : volume
 //   Left edge, slide up/down     : brightness
 //   Bottom edge, slide sideways  : move through open windows (Alt+Tab switcher)
