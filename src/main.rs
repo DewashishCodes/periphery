@@ -871,3 +871,16 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
+mod tests {
+    use super::split_command;
+
+    #[test]
+    fn splits_commands() {
+        let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(split_command("notepad.exe"), pair("notepad.exe", ""));
+        assert_eq!(split_command("  notepad.exe  a.txt b.txt "), pair("notepad.exe", "a.txt b.txt"));
+        assert_eq!(split_command("\"C:\\My Apps\\x.exe\" --flag"), pair("C:\\My Apps\\x.exe", "--flag"));
+        assert_eq!(split_command(""), pair("", ""));
+    }
+}
