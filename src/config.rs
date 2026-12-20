@@ -1,4 +1,4 @@
-// Settings, saved as plain "key=value" lines in %APPDATA%\EdgeSlide\config.txt.
+// Settings, saved as plain "key=value" lines in %APPDATA%\Periphery\config.txt.
 // The tray app and the settings window are separate processes that share this file.
 
 use std::fs;
@@ -149,7 +149,7 @@ impl Default for Config {
 
 impl Config {
     fn path() -> Option<PathBuf> {
-        Some(PathBuf::from(std::env::var_os("APPDATA")?).join("EdgeSlide").join("config.txt"))
+        Some(PathBuf::from(std::env::var_os("APPDATA")?).join("Periphery").join("config.txt"))
     }
 
     pub fn load() -> Config {
