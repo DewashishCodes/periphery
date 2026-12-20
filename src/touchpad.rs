@@ -32,3 +32,33 @@ struct Axis {
     has_confidence: bool,
 }
 
+/// True if this PC has a Precision Touchpad. Also true when we cannot tell.
+pub fn present() -> bool {
+    unsafe {
+        let entry = size_of::<RAWINPUTDEVICELIST>() as u32;
+        let mut n = 0u32;
+        GetRawInputDeviceList(None, &mut n, entry);
+        let mut list = vec![RAWINPUTDEVICELIST::default(); n as usize];
+        let got = GetRawInputDeviceList(Some(list.as_mut_ptr()), &mut n, entry);
+        if got == u32::MAX {
+            return true;
+        }
+        list[..got as usize].iter().any(|d| {
+            if d.dwType != RIM_TYPEHID {
+                return false;
+            }
+            let mut info: RID_DEVICE_INFO = std::mem::zeroed();
+            let mut size = size_of::<RID_DEVICE_INFO>() as u32;
+            info.cbSize = size;
+            let r = GetRawInputDeviceInfoW(
+                d.hDevice,
+                RIDI_DEVICEINFO,
+                Some(&mut info as *mut _ as *mut c_void),
+                &mut size,
+            );
+            // Usage page 0x0D (digitizer), usage 0x05 (touch pad).
+            r != u32::MAX && r != 0 && info.Anonymous.hid.usUsagePage == 0x0D && info.Anonymous.hid.usUsage == 0x05
+        })
+    }
+}
+
