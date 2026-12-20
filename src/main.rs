@@ -181,3 +181,13 @@ unsafe fn set_brightness(level: i32) {
     let _ = CloseHandle(h);
 }
 
+// ---- volume (default speaker) ----
+// Set directly instead of pressing volume keys, so the full 0 to 100 range is
+// exact and Windows does not show its own popup next to ours.
+
+unsafe fn speaker() -> Option<IAudioEndpointVolume> {
+    let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+    let device = devices.GetDefaultAudioEndpoint(eRender, eConsole).ok()?;
+    device.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None).ok()
+}
+
