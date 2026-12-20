@@ -386,3 +386,24 @@ unsafe fn end_touch(s: &mut State) {
     SLIDING.store(false, Ordering::Relaxed);
 }
 
+// Moves the level by how far the finger travelled since the last report.
+// Returns the new whole-number level if it changed.
+unsafe fn slide_level(s: &mut State, y: f32) -> Option<i32> {
+    if s.last_level < 0 {
+        return None; // nothing to control (no speaker, or a display without brightness)
+    }
+    // Fine control: always on with "precise", otherwise while Shift is held.
+    let fine = s.cfg.precise || (s.cfg.fine_control && GetAsyncKeyState(VK_SHIFT.0 as i32) < 0);
+    let rate = if fine { FINE_RATE } else { 1.0 };
+    // y grows downward, so moving up gives a positive number.
+    let travel = (s.last_y - y) / s.cfg.full_slide();
+    s.last_y = y;
+    s.level = (s.level + travel * 100.0 * rate).clamp(0.0, 100.0);
+    let target = s.level.round() as i32;
+    if target == s.last_level {
+        return None;
+    }
+    s.last_level = target;
+    Some(target)
+}
+
