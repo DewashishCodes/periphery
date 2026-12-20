@@ -13,3 +13,20 @@ Double-tap a corner to run an action of your choice.
 
 It was inspired by [Brink](https://zerowing.in/brink/) for macOS and is written
 from scratch for Windows.
+
+## What it does
+
+| Where | Gesture | Result |
+|---|---|---|
+| Right edge | Slide up or down | Volume |
+| Left edge | Slide up or down | Brightness of the built-in screen |
+| Bottom edge | Slide sideways | Move through open windows |
+| Top edge | Slide sideways | Move through tabs in the current app |
+| Any corner | Double-tap | One action per corner |
+
+A corner can run a built-in action (terminal, screenshot, Task View, mute,
+play or pause, show desktop, lock), press a keyboard shortcut you pick, or open
+an app, file or web address.
+
+While you slide volume or brightness, a small level bar shows at the side of
+the screen and the pointer stays where it was.
