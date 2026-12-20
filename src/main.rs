@@ -232,3 +232,52 @@ unsafe fn mouse_button(flags: MOUSE_EVENT_FLAGS) {
     }]);
 }
 
+// Splits "app.exe some arguments" into the thing to open and its arguments.
+// A path with spaces works if it is in quotes or if the whole text is one existing path.
+fn split_command(text: &str) -> (String, String) {
+    let t = text.trim();
+    if let Some(rest) = t.strip_prefix('"') {
+        if let Some((file, args)) = rest.split_once('"') {
+            return (file.to_string(), args.trim().to_string());
+        }
+    }
+    if std::path::Path::new(t).exists() {
+        return (t.to_string(), String::new());
+    }
+    match t.split_once(' ') {
+        Some((file, args)) => (file.to_string(), args.trim().to_string()),
+        None => (t.to_string(), String::new()),
+    }
+}
+
+// Opens an app, file or web address. If it cannot be opened and a fallback is
+// given, opens that instead without showing an error.
+fn launch(command: &str, fallback: Option<&'static str>) {
+    let (file, args) = split_command(command);
+    if file.is_empty() {
+        return;
+    }
+    // Starting an app can take a few hundred ms. Do it on another thread so
+    // touches and the pointer are not held up meanwhile.
+    std::thread::spawn(move || unsafe {
+        let open = |file: &str, args: &str, quiet: bool| {
+            let (file, args) = (HSTRING::from(file), HSTRING::from(args));
+            let mut info = SHELLEXECUTEINFOW {
+                cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+                fMask: if quiet { SEE_MASK_FLAG_NO_UI } else { 0 },
+                lpVerb: w!("open"),
+                lpFile: PCWSTR(file.as_ptr()),
+                lpParameters: PCWSTR(args.as_ptr()),
+                nShow: SW_SHOWNORMAL.0,
+                ..Default::default()
+            };
+            ShellExecuteExW(&mut info).is_ok()
+        };
+        if !open(&file, &args, fallback.is_some()) {
+            if let Some(other) = fallback {
+                open(other, "", false);
+            }
+        }
+    });
+}
+
