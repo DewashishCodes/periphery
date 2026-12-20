@@ -36,11 +36,11 @@ pub fn run() {
             return;
         }
     }
-    // 0xAARRGGBB to RGBA bytes.
-    let rgba: Vec<u8> = shared::icon_pixels(true)
-        .iter()
-        .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, (p >> 24) as u8])
-        .collect();
+    let icon = egui::IconData {
+        rgba: shared::APP_ICON_RGBA.to_vec(),
+        width: shared::APP_ICON_SIZE,
+        height: shared::APP_ICON_SIZE,
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(SETTINGS_TITLE)
@@ -48,7 +48,7 @@ pub fn run() {
             .with_min_inner_size([440.0, 420.0])
             .with_max_inner_size([440.0, 1400.0])
             .with_maximize_button(false)
-            .with_icon(egui::IconData { rgba, width: 32, height: 32 }),
+            .with_icon(icon),
         ..Default::default()
     };
     let _ = eframe::run_native(

@@ -24,7 +24,6 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use windows::core::*;
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator};
 use windows::Win32::Storage::FileSystem::*;
@@ -613,16 +612,50 @@ unsafe fn sync_hook() {
 
 // ---- tray icon and menu ----
 
+// The taskbar can be light while apps are dark, so this reads the taskbar's own setting.
+fn taskbar_is_light() -> bool {
+    false
+}
+
+// Tray icons from the logo kit. Each file holds the icon at 16 to 48 pixels.
+const TRAY_ON_DARK: &[u8] = include_bytes!("../assets/tray-ico/periphery-tray-on-dark-taskbar.ico");
+const TRAY_OFF_DARK: &[u8] = include_bytes!("../assets/tray-ico/periphery-tray-off-dark-taskbar.ico");
+const TRAY_ON_LIGHT: &[u8] = include_bytes!("../assets/tray-ico/periphery-tray-on-light-taskbar.ico");
+const TRAY_OFF_LIGHT: &[u8] = include_bytes!("../assets/tray-ico/periphery-tray-off-light-taskbar.ico");
+
+// Picks the picture in an .ico file that fits `want` pixels: the smallest one
+// that is big enough, or the largest if none is.
+fn ico_frame(ico: &[u8], want: i32) -> Option<(i32, &[u8])> {
+    let count = u16::from_le_bytes([*ico.get(4)?, *ico.get(5)?]) as usize;
+    let mut best: Option<(i32, &[u8])> = None;
+    for i in 0..count {
+        let e = ico.get(6 + 16 * i..22 + 16 * i)?;
+        let width = if e[0] == 0 { 256 } else { e[0] as i32 };
+        let size = u32::from_le_bytes([e[8], e[9], e[10], e[11]]) as usize;
+        let offset = u32::from_le_bytes([e[12], e[13], e[14], e[15]]) as usize;
+        let better = match best {
+            None => true,
+            Some((have, _)) if have >= want => width >= want && width < have,
+            Some((have, _)) => width > have,
+        };
+        if better {
+            best = Some((width, ico.get(offset..offset + size)?));
+        }
+    }
+    best
+}
+
 unsafe fn make_icon(enabled: bool) -> HICON {
-    let px = shared::icon_pixels(enabled);
-    let color = CreateBitmap(32, 32, 1, 32, Some(px.as_ptr() as *const c_void));
-    let mask_bits = vec![0u8; 32 * 32 / 8];
-    let mask = CreateBitmap(32, 32, 1, 1, Some(mask_bits.as_ptr() as *const c_void));
-    let info = ICONINFO { fIcon: TRUE, xHotspot: 0, yHotspot: 0, hbmMask: mask, hbmColor: color };
-    let icon = CreateIconIndirect(&info).unwrap_or_default();
-    let _ = DeleteObject(color);
-    let _ = DeleteObject(mask);
-    icon
+    let ico = match (enabled, taskbar_is_light()) {
+        (true, false) => TRAY_ON_DARK,
+        (false, false) => TRAY_OFF_DARK,
+        (true, true) => TRAY_ON_LIGHT,
+        (false, true) => TRAY_OFF_LIGHT,
+    };
+    let Some((width, frame)) = ico_frame(ico, GetSystemMetrics(SM_CXSMICON)) else {
+        return HICON::default();
+    };
+    CreateIconFromResourceEx(frame, TRUE, 0x0003_0000, width, width, LR_DEFAULTCOLOR).unwrap_or_default()
 }
 
 unsafe fn tray(hwnd: HWND, action: NOTIFY_ICON_MESSAGE, enabled: bool) {
