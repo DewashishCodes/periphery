@@ -196,3 +196,30 @@ pub unsafe fn read(h: HRAWINPUT) -> Option<Vec<Vec<(f32, f32)>>> {
     })
 }
 
+// Fingers that are down in one report.
+unsafe fn contacts_in(report: &mut [u8], ppd: PHIDP_PREPARSED_DATA, ax: &[Axis]) -> Vec<(f32, f32)> {
+    let mut contacts = vec![];
+    for a in ax {
+        // Tip switch (0x0D / 0x42) tells us the contact is really down.
+        let mut usages = [0u16; 8];
+        let mut ulen = usages.len() as u32;
+        let st = HidP_GetUsages(HidP_Input, 0x0D, a.link, usages.as_mut_ptr(), &mut ulen, ppd, report);
+        if st != HIDP_STATUS_SUCCESS {
+            continue;
+        }
+        let on = &usages[..ulen as usize];
+        // Confidence (0x47) is cleared for a palm. Skip palms, as Windows does.
+        if !on.contains(&0x42) || (a.has_confidence && !on.contains(&0x47)) {
+            continue;
+        }
+        let (mut x, mut y) = (0u32, 0u32);
+        if HidP_GetUsageValue(HidP_Input, 0x01, a.link, 0x30, &mut x, ppd, report) != HIDP_STATUS_SUCCESS
+            || HidP_GetUsageValue(HidP_Input, 0x01, a.link, 0x31, &mut y, ppd, report)
+                != HIDP_STATUS_SUCCESS
+        {
+            continue;
+        }
+        contacts.push((x as f32 / a.x_max as f32, y as f32 / a.y_max as f32));
+    }
+    contacts
+}
