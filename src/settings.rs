@@ -82,3 +82,26 @@ fn style(ctx: &egui::Context) {
     });
 }
 
+struct App {
+    cfg: Config,
+    saved: Config, // what is on disk, to notice changes
+    autostart: bool,
+    recording: Option<usize>, // corner whose shortcut is being recorded
+    focused: bool,
+    has_touchpad: bool,
+}
+
+impl App {
+    fn new() -> App {
+        let cfg = Config::load();
+        App {
+            saved: cfg.clone(),
+            cfg,
+            autostart: shared::autostart_on(),
+            recording: None,
+            focused: true,
+            has_touchpad: crate::touchpad::present(),
+        }
+    }
+}
+
