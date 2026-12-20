@@ -1,0 +1,7 @@
+# Build with the complete MinGW toolchain (WinLibs) in C:\winlibs.
+# The one bundled with Rust lacks dlltool's assembler and some Windows libraries,
+# which the settings window's UI library needs.
+# It must live in a path without spaces, or its linker fails.
+[target.x86_64-pc-windows-gnu]
+linker = "C:/winlibs/mingw64/bin/gcc.exe"
+rustflags = ["-C", "dlltool=C:/winlibs/mingw64/bin/dlltool.exe"]
