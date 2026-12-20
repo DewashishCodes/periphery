@@ -72,3 +72,19 @@ Run the tests with `cargo test --release`.
 
 Start it with `--debug` and send stderr to a file to log how each touch was
 understood.
+
+## How it works
+
+- Touch positions come from Raw Input, read as HID reports from the touchpad.
+- Volume is set through Core Audio and brightness through the display driver,
+  so the full 0 to 100 range is exact.
+- A low-level mouse hook holds the pointer still and catches corner taps. It
+  is installed only while a gesture is in progress, so normal pointer use
+  never passes through the app.
+- The settings window is the same exe started with `--settings`, built with
+  egui. It runs only while open, so the tray app stays small.
+
+## Logo
+
+The icons and wordmark are in `assets/`. See `assets/README.md` for which file
+is used where.
