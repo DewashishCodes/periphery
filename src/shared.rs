@@ -62,3 +62,12 @@ pub fn set_autostart(on: bool) {
     }
 }
 
+/// Tell the running tray app to read the settings file again.
+pub fn notify_tray_app() {
+    unsafe {
+        if let Ok(hwnd) = FindWindowW(APP_NAME, PCWSTR::null()) {
+            let _ = PostMessageW(hwnd, WM_RELOAD, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
