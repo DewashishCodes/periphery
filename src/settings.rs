@@ -105,3 +105,40 @@ impl App {
     }
 }
 
+impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Coming back to the window: pick up changes made from the tray menu.
+        let focused = ctx.input(|i| i.focused);
+        if focused && !self.focused {
+            self.cfg = Config::load();
+            self.saved = self.cfg.clone();
+            self.autostart = shared::autostart_on();
+        }
+        self.focused = focused;
+
+        self.record_shortcut(ctx);
+
+        egui::CentralPanel::default()
+            .frame(egui::Frame::none().fill(BG).inner_margin(egui::Margin::symmetric(18.0, 14.0)))
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    self.header(ui);
+                    ui.add_enabled_ui(self.cfg.enabled, |ui| {
+                        pad_picture(ui, &self.cfg);
+                        self.edges(ui);
+                        self.corners(ui);
+                        self.feel(ui);
+                    });
+                    self.general(ui);
+                    ui.add_space(6.0);
+                });
+            });
+
+        if self.cfg != self.saved {
+            self.cfg.save();
+            self.saved = self.cfg.clone();
+            shared::notify_tray_app();
+        }
+    }
+}
+
