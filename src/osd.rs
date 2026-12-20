@@ -58,7 +58,7 @@ unsafe extern "system" fn plain_window(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
 }
 
 pub unsafe fn init(hinst: HINSTANCE, owner: HWND) {
-    let class = w!("EdgeSlideOsd");
+    let class = w!("PeripheryOsd");
     let wc = WNDCLASSW {
         lpfnWndProc: Some(plain_window),
         hInstance: hinst,
