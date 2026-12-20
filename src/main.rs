@@ -649,3 +649,35 @@ unsafe fn tray(hwnd: HWND, action: NOTIFY_ICON_MESSAGE, enabled: bool) {
     let _ = DestroyIcon(nid.hIcon);
 }
 
+fn open_settings() {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::process::Command::new(exe).arg("--settings").spawn();
+    }
+}
+
+// Shows the right-click menu and returns the chosen command, or 0.
+unsafe fn show_menu(hwnd: HWND, enabled: bool) -> u32 {
+    let Ok(menu) = CreatePopupMenu() else { return 0 };
+    let check = if enabled { MF_CHECKED } else { MF_UNCHECKED };
+    let _ = AppendMenuW(menu, MF_STRING | check, CMD_ENABLED as usize, w!("Enabled"));
+    let _ = AppendMenuW(menu, MF_STRING, CMD_SETTINGS as usize, w!("Settings..."));
+    let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+    let _ = AppendMenuW(menu, MF_STRING, CMD_QUIT as usize, w!("Quit"));
+
+    let mut pt = POINT::default();
+    let _ = GetCursorPos(&mut pt);
+    // Needed so the menu closes when you click somewhere else.
+    let _ = SetForegroundWindow(hwnd);
+    let cmd = TrackPopupMenu(
+        menu,
+        TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+        pt.x,
+        pt.y,
+        0,
+        hwnd,
+        None,
+    );
+    let _ = DestroyMenu(menu);
+    cmd.0 as u32
+}
+
