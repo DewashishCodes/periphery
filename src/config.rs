@@ -147,3 +147,92 @@ impl Default for Config {
     }
 }
 
+impl Config {
+    fn path() -> Option<PathBuf> {
+        Some(PathBuf::from(std::env::var_os("APPDATA")?).join("EdgeSlide").join("config.txt"))
+    }
+
+    pub fn load() -> Config {
+        match Config::path().and_then(|p| fs::read_to_string(p).ok()) {
+            Some(text) => Config::from_text(&text),
+            None => Config::default(),
+        }
+    }
+
+    fn from_text(text: &str) -> Config {
+        let mut c = Config::default();
+        for line in text.lines() {
+            let Some((k, v)) = line.split_once('=') else { continue };
+            let (k, v) = (k.trim(), v.trim());
+            let flag = v == "true";
+            let level = v.parse::<u8>().unwrap_or(1).min(2);
+            match k {
+                "enabled" => c.enabled = flag,
+                "volume" => c.volume = flag,
+                "brightness" => c.brightness = flag,
+                "windows" => c.windows = flag,
+                "tabs" => c.tabs = flag,
+                "swap_sides" => c.swap_sides = flag,
+                "hold_pointer" => c.hold_pointer = flag,
+                "fine_control" => c.fine_control = flag,
+                "precise" => c.precise = flag,
+                "edge" => c.edge = level,
+                "speed" => c.speed = level,
+                _ => {
+                    if let Some(i) = CORNER_KEYS.iter().position(|ck| *ck == k) {
+                        if let Some(slot) = Slot::from_text(v) {
+                            c.corners[i] = slot;
+                        }
+                    }
+                }
+            }
+        }
+        c
+    }
+
+    fn to_text(&self) -> String {
+        let mut out = format!(
+            "enabled={}\nvolume={}\nbrightness={}\nwindows={}\ntabs={}\nswap_sides={}\nhold_pointer={}\nfine_control={}\nprecise={}\nedge={}\nspeed={}\n",
+            self.enabled, self.volume, self.brightness, self.windows, self.tabs, self.swap_sides,
+            self.hold_pointer, self.fine_control, self.precise, self.edge, self.speed,
+        );
+        for (key, slot) in CORNER_KEYS.iter().zip(&self.corners) {
+            out.push_str(&format!("{key}={}\n", slot.to_text()));
+        }
+        out
+    }
+
+    pub fn save(&self) {
+        let Some(path) = Config::path() else { return };
+        if let Some(dir) = path.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let _ = fs::write(path, self.to_text());
+    }
+
+    // All sizes are fractions of the pad: x of its width, y of its height.
+
+    fn edge_scale(&self) -> f32 {
+        [0.65, 1.0, 1.45][self.edge as usize]
+    }
+    /// Left and right strip width.
+    pub fn edge_x(&self) -> f32 {
+        0.09 * self.edge_scale()
+    }
+    /// Top strip. A finger cannot reach above about 0.06, so it starts from there.
+    pub fn edge_top(&self) -> f32 {
+        0.06 + 0.12 * self.edge_scale()
+    }
+    pub fn edge_bottom(&self) -> f32 {
+        0.14 * self.edge_scale()
+    }
+    /// Pad height that covers the whole 0 to 100 range.
+    pub fn full_slide(&self) -> f32 {
+        [1.2, 0.8, 0.5][self.speed as usize]
+    }
+    /// Pad width per window or tab.
+    pub fn switch_step(&self) -> f32 {
+        [0.13, 0.09, 0.06][self.speed as usize]
+    }
+}
+
