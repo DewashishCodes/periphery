@@ -51,3 +51,24 @@ Settings are saved in `%APPDATA%\Periphery\config.txt`.
   have one. Periphery tells you in its tray tooltip if it cannot find one.
 
 Brightness works on the built-in screen only, not on external monitors.
+
+## Build it
+
+Periphery is written in Rust and builds with the GNU toolchain.
+
+1. Install [Rust](https://rustup.rs). The right toolchain is picked up from
+   `rust-toolchain.toml`.
+2. Install a MinGW-w64 build such as [WinLibs](https://winlibs.com) into a
+   folder without spaces in its path. This repo expects `C:\winlibs`; change
+   `.cargo/config.toml` and the `WINDRES` variable if yours is elsewhere.
+3. Build and run:
+
+```
+cargo build --release
+target/release/periphery.exe
+```
+
+Run the tests with `cargo test --release`.
+
+Start it with `--debug` and send stderr to a file to log how each touch was
+understood.
