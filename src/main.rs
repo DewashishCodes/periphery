@@ -780,6 +780,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             });
             set_enabled(hwnd, false);
         }
+        WM_SETTINGCHANGE => {
+            // The taskbar theme may have changed. Refresh from the message queue,
+            // because this message can arrive in the middle of other work.
+            let _ = PostMessageW(hwnd, WM_RELOAD, WPARAM(0), LPARAM(0));
+        }
         WM_TRAY => {
             let event = lp.0 as u32;
             if event == WM_LBUTTONUP {
