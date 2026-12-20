@@ -142,3 +142,23 @@ impl eframe::App for App {
     }
 }
 
+impl App {
+    fn header(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new("Edge Slide").size(22.0).strong().color(Color32::WHITE));
+                let (note, color) = if !self.has_touchpad {
+                    ("No precision touchpad found on this PC, so gestures cannot work.", WARN)
+                } else if self.cfg.enabled {
+                    ("Your touchpad edges and corners are live.", MUTED)
+                } else {
+                    ("Turned off. The touchpad behaves as normal.", MUTED)
+                };
+                ui.label(RichText::new(note).size(12.5).color(color));
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                toggle(ui, &mut self.cfg.enabled);
+            });
+        });
+    }
+
