@@ -125,3 +125,59 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
 }
 
+// ---- brightness (built-in laptop panel) ----
+
+const IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS: u32 = 0x0023_0498;
+const IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS: u32 = 0x0023_049C;
+
+unsafe fn lcd() -> Option<HANDLE> {
+    CreateFileW(
+        w!("\\\\.\\LCD"),
+        (GENERIC_READ | GENERIC_WRITE).0,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        None,
+        OPEN_EXISTING,
+        FILE_FLAGS_AND_ATTRIBUTES(0),
+        None,
+    )
+    .ok()
+}
+
+unsafe fn get_brightness() -> Option<i32> {
+    let h = lcd()?;
+    let mut buf = [0u8; 3]; // policy, AC level, DC level
+    let mut n = 0u32;
+    let r = DeviceIoControl(
+        h,
+        IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS,
+        None,
+        0,
+        Some(buf.as_mut_ptr() as *mut c_void),
+        3,
+        Some(&mut n),
+        None,
+    );
+    let _ = CloseHandle(h);
+    r.ok()?;
+    // policy 1 = on AC, 2 = on battery
+    Some(if buf[0] == 2 { buf[2] } else { buf[1] } as i32)
+}
+
+unsafe fn set_brightness(level: i32) {
+    let Some(h) = lcd() else { return };
+    let v = level.clamp(0, 100) as u8;
+    let buf = [3u8, v, v]; // 3 = apply to both AC and battery
+    let mut n = 0u32;
+    let _ = DeviceIoControl(
+        h,
+        IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS,
+        Some(buf.as_ptr() as *const c_void),
+        3,
+        None,
+        0,
+        Some(&mut n),
+        None,
+    );
+    let _ = CloseHandle(h);
+}
+
