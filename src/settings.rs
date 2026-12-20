@@ -256,3 +256,28 @@ impl App {
         });
     }
 
+    fn feel(&mut self, ui: &mut egui::Ui) {
+        let c = &mut self.cfg;
+        card(ui, "FEEL", |ui| {
+            row(ui, "Edge width", "How much of the pad counts as an edge", |ui| {
+                segmented(ui, &mut c.edge, ["Narrow", "Normal", "Wide"]);
+            });
+            divider(ui);
+            row(ui, "Slide speed", "How far you slide for the full range", |ui| {
+                segmented(ui, &mut c.speed, ["Slow", "Normal", "Fast"]);
+            });
+            divider(ui);
+            row(ui, "Hold pointer still", "The cursor stays put while you slide", |ui| {
+                toggle(ui, &mut c.hold_pointer);
+            });
+            divider(ui);
+            row(ui, "Fine control", "Hold Shift while sliding for 4x finer steps", |ui| {
+                toggle(ui, &mut c.fine_control);
+            });
+            divider(ui);
+            row(ui, "Precise sliding", "Always use the finer steps", |ui| {
+                toggle(ui, &mut c.precise);
+            });
+        });
+    }
+
