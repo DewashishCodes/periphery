@@ -104,3 +104,34 @@ pub unsafe fn init(hinst: HINSTANCE, owner: HWND) {
     }));
 }
 
+// Makes the picture and fonts for a screen scale (1.0 = 100%).
+unsafe fn resize(o: &mut Osd, scale: f32) {
+    let (w, h) = ((52.0 * scale) as i32, (212.0 * scale) as i32);
+    let info = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: w,
+            biHeight: -h, // top-down
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let mut bits: *mut c_void = std::ptr::null_mut();
+    let Ok(bitmap) = CreateDIBSection(o.dc, &info, DIB_RGB_COLORS, &mut bits, None, 0) else {
+        return;
+    };
+    SelectObject(o.dc, bitmap);
+    SelectObject(o.dc, GetStockObject(SYSTEM_FONT)); // so the old fonts can be deleted
+    let _ = DeleteObject(o.bitmap);
+    let _ = DeleteObject(o.font_number);
+    let _ = DeleteObject(o.font_glyph);
+    o.bitmap = bitmap;
+    o.bits = bits as *mut u32;
+    (o.w, o.h, o.scale) = (w, h, scale);
+    o.font_number = font((15.0 * scale) as i32, 600, "Segoe UI");
+    o.font_glyph = font((17.0 * scale) as i32, 400, "Segoe MDL2 Assets");
+}
+
