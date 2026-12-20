@@ -103,3 +103,47 @@ impl Slot {
     }
 }
 
+pub const CORNER_NAMES: [&str; 4] = ["Top left", "Top right", "Bottom left", "Bottom right"];
+const CORNER_KEYS: [&str; 4] =
+    ["corner_top_left", "corner_top_right", "corner_bottom_left", "corner_bottom_right"];
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Config {
+    pub enabled: bool,
+    pub volume: bool,
+    pub brightness: bool,
+    pub windows: bool,
+    pub tabs: bool,
+    pub swap_sides: bool,   // volume on the left, brightness on the right
+    pub hold_pointer: bool, // pointer stays put during a slide
+    pub fine_control: bool, // holding Shift while sliding gives 4x finer steps
+    pub precise: bool,      // always use the finer steps
+    pub edge: u8,           // 0 narrow, 1 normal, 2 wide
+    pub speed: u8,          // 0 slow, 1 normal, 2 fast
+    pub corners: [Slot; 4], // top left, top right, bottom left, bottom right
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            enabled: true,
+            volume: true,
+            brightness: true,
+            windows: true,
+            tabs: true,
+            swap_sides: false,
+            hold_pointer: true,
+            fine_control: true,
+            precise: false,
+            edge: 1,
+            speed: 1,
+            corners: [
+                Slot::Builtin(Action::Terminal),
+                Slot::Builtin(Action::Screenshot),
+                Slot::Builtin(Action::Nothing),
+                Slot::Builtin(Action::TaskView),
+            ],
+        }
+    }
+}
+
