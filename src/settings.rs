@@ -291,3 +291,39 @@ impl App {
         });
     }
 
+    // While recording, the next key press (with its modifiers) becomes the shortcut.
+    fn record_shortcut(&mut self, ctx: &egui::Context) {
+        let Some(i) = self.recording else { return };
+        // Some(text) is the shortcut pressed, Some("") means cancel.
+        let pressed = ctx.input(|input| {
+            input.events.iter().find_map(|e| match e {
+                // Ctrl+C, X and V arrive as copy, cut and paste, not as keys.
+                egui::Event::Copy => Some("ctrl+c".to_string()),
+                egui::Event::Cut => Some("ctrl+x".to_string()),
+                egui::Event::Paste(_) => Some("ctrl+v".to_string()),
+                egui::Event::Key { key, pressed: true, modifiers: m, .. } => {
+                    if *key == egui::Key::Escape && m.is_none() {
+                        return Some(String::new()); // plain Esc cancels
+                    }
+                    let mut text = String::new();
+                    for (held, name) in [(m.ctrl, "ctrl+"), (m.alt, "alt+"), (m.shift, "shift+")] {
+                        if held {
+                            text.push_str(name);
+                        }
+                    }
+                    Some(text + &key.name().to_lowercase())
+                }
+                _ => None,
+            })
+        });
+        let Some(text) = pressed else { return };
+        self.recording = None;
+        if text.is_empty() {
+            return;
+        }
+        if let Slot::Keys(slot_text) = &mut self.cfg.corners[i] {
+            *slot_text = text;
+        }
+    }
+}
+
