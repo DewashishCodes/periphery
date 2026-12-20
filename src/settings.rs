@@ -327,3 +327,41 @@ impl App {
     }
 }
 
+// ---- small building blocks ----
+
+fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
+    ui.add_space(12.0);
+    ui.label(RichText::new(title).size(11.0).color(MUTED).strong());
+    ui.add_space(2.0);
+    egui::Frame::none()
+        .fill(CARD)
+        .rounding(Rounding::same(10.0))
+        .inner_margin(egui::Margin::symmetric(14.0, 10.0))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
+        });
+}
+
+fn row(ui: &mut egui::Ui, title: &str, hint: &str, right: impl FnOnce(&mut egui::Ui)) {
+    ui.horizontal(|ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.label(RichText::new(title).size(14.0).color(Color32::from_gray(235)));
+            if !hint.is_empty() {
+                ui.label(RichText::new(hint).size(11.5).color(MUTED));
+            }
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), right);
+    });
+}
+
+fn divider(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 0.0, LINE);
+}
+
+fn small(ui: &mut egui::Ui, text: &str, color: Color32) {
+    ui.label(RichText::new(text).size(11.0).color(color));
+}
+
