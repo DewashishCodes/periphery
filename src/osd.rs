@@ -150,3 +150,46 @@ unsafe fn text(o: &Osd, f: HFONT, s: &str, top: f32, bottom: f32) {
     DrawTextW(o.dc, &mut wide, &mut rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP);
 }
 
+unsafe fn draw(o: &Osd, volume: bool, level: i32) {
+    let (w, h, s) = (o.w as f32, o.h as f32, o.scale);
+    let px = std::slice::from_raw_parts_mut(o.bits, (o.w * o.h) as usize);
+
+    // Step 1: white text on black. The brightness of each pixel is then how much
+    // of it the text covers, which GDI cannot give us as alpha directly.
+    px.fill(0);
+    let glyph = match (volume, level) {
+        (true, 0) => "\u{E74F}", // muted speaker
+        (true, _) => "\u{E767}", // speaker
+        (false, _) => "\u{E706}", // sun
+    };
+    text(o, o.font_number, &level.to_string(), 10.0 * s, 34.0 * s);
+    text(o, o.font_glyph, glyph, h - 40.0 * s, h - 10.0 * s);
+    let _ = GdiFlush();
+
+    // Step 2: build the final picture pixel by pixel.
+    let (tx0, tx1) = (w / 2.0 - 3.0 * s, w / 2.0 + 3.0 * s);
+    let (ty0, ty1) = (42.0 * s, h - 46.0 * s);
+    let fill_y = ty1 - (ty1 - ty0) * level as f32 / 100.0;
+    for y in 0..o.h {
+        for x in 0..o.w {
+            let i = (y * o.w + x) as usize;
+            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let shape = rounded(fx, fy, 0.0, 0.0, w, h, 16.0 * s);
+            if shape <= 0.0 {
+                px[i] = 0;
+                continue;
+            }
+            let track = rounded(fx, fy, tx0, ty0, tx1, ty1, 3.0 * s);
+            let fill = track * (fy - fill_y + 0.5).clamp(0.0, 1.0);
+            let label = (px[i] & 0xFF) as f32 / 255.0;
+            // A faint one pixel rim, so the pill stays visible over dark windows.
+            let rim = shape - rounded(fx, fy, 1.0, 1.0, w - 1.0, h - 1.0, 16.0 * s - 1.0);
+            let white = label.max(fill).max(track * 0.22).max(rim.max(0.0) * 0.16);
+            let a = shape * (BG_ALPHA + (1.0 - BG_ALPHA) * white);
+            // Premultiplied alpha, as layered windows expect.
+            let ch = |bg: f32| ((bg + (255.0 - bg) * white) * a) as u32;
+            px[i] = ((a * 255.0) as u32) << 24 | ch(BG.0) << 16 | ch(BG.1) << 8 | ch(BG.2);
+        }
+    }
+}
+
