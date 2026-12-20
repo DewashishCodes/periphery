@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+<mask id="m"><rect width="16" height="16" fill="#fff"/><path d="M10 17 V10 A3 3 0 0 1 16 10 V17 Z" fill="#000"/></mask>
+<rect x="1" y="2" width="14" height="10" rx="2.5" fill="#B4B4BC" mask="url(#m)"/>
+
+<path d="M11 16 V10 A2 2 0 0 1 15 10 V16 Z" fill="#6E6E76"/>
+</svg>
