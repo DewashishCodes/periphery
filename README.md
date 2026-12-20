@@ -30,3 +30,16 @@ an app, file or web address.
 
 While you slide volume or brightness, a small level bar shows at the side of
 the screen and the pointer stays where it was.
+
+## Settings
+
+Click the tray icon to open the settings window. Right-click it for a short
+menu with an on and off switch.
+
+- **Edges:** switch each edge on or off, or swap volume and brightness.
+- **Corners:** pick the action for each corner.
+- **Feel:** edge width, slide speed, and whether the pointer holds still.
+- **Fine control:** hold Shift while sliding for steps four times finer.
+- **Start with Windows:** run Periphery when you sign in.
+
+Settings are saved in `%APPDATA%\Periphery\config.txt`.
