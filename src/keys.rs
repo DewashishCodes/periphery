@@ -74,3 +74,22 @@ fn named(t: &str) -> Option<VIRTUAL_KEY> {
     })
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_shortcuts() {
+        assert_eq!(parse("ctrl+shift+esc"), Some((vec![VK_CONTROL, VK_SHIFT], VK_ESCAPE)));
+        assert_eq!(parse(" Win + E "), Some((vec![VK_LWIN], VIRTUAL_KEY(b'E' as u16))));
+        assert_eq!(parse("f5"), Some((vec![], VK_F5)));
+        assert_eq!(parse("alt+f24"), Some((vec![VK_MENU], VK_F24)));
+    }
+
+    #[test]
+    fn rejects_what_it_cannot_press() {
+        for bad in ["", "ctrl", "ctrl+", "a+b", "f25", "ctrl+banana"] {
+            assert_eq!(parse(bad), None, "{bad}");
+        }
+    }
+}
