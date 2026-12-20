@@ -254,3 +254,37 @@ pub unsafe fn show(volume: bool, level: i32, right: bool) {
     });
 }
 
+/// The finger lifted: keep the bar a moment, then fade it out.
+pub unsafe fn release() {
+    OSD.with(|cell| {
+        let Ok(guard) = cell.try_borrow() else { return };
+        if let Some(o) = guard.as_ref().filter(|o| o.visible) {
+            SetTimer(o.owner, TIMER_HIDE, LINGER_MS, None);
+        }
+    });
+}
+
+/// Handles our timers. Returns false if the timer belongs to someone else.
+pub unsafe fn on_timer(id: usize) -> bool {
+    if id != TIMER_HIDE && id != TIMER_FADE {
+        return false;
+    }
+    OSD.with(|cell| {
+        let Ok(mut guard) = cell.try_borrow_mut() else { return };
+        let Some(o) = guard.as_mut() else { return };
+        if id == TIMER_HIDE {
+            let _ = KillTimer(o.owner, TIMER_HIDE);
+            SetTimer(o.owner, TIMER_FADE, 15, None);
+            return;
+        }
+        o.alpha = o.alpha.saturating_sub(36);
+        if o.alpha == 0 {
+            let _ = KillTimer(o.owner, TIMER_FADE);
+            let _ = ShowWindow(o.hwnd, SW_HIDE);
+            o.visible = false;
+        } else {
+            present(o);
+        }
+    });
+    true
+}
