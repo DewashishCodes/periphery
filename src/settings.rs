@@ -162,3 +162,29 @@ impl App {
         });
     }
 
+    fn edges(&mut self, ui: &mut egui::Ui) {
+        let c = &mut self.cfg;
+        let (vol_side, bri_side) = if c.swap_sides { ("Left", "Right") } else { ("Right", "Left") };
+        card(ui, "EDGES", |ui| {
+            row(ui, "Volume", &format!("{vol_side} edge, slide up and down"), |ui| {
+                toggle(ui, &mut c.volume);
+            });
+            divider(ui);
+            row(ui, "Brightness", &format!("{bri_side} edge, slide up and down"), |ui| {
+                toggle(ui, &mut c.brightness);
+            });
+            divider(ui);
+            row(ui, "Switch windows", "Bottom edge, slide sideways", |ui| {
+                toggle(ui, &mut c.windows);
+            });
+            divider(ui);
+            row(ui, "Switch tabs", "Top edge, slide sideways", |ui| {
+                toggle(ui, &mut c.tabs);
+            });
+            divider(ui);
+            row(ui, "Swap sides", "Volume on the left, brightness on the right", |ui| {
+                toggle(ui, &mut c.swap_sides);
+            });
+        });
+    }
+
