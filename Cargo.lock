@@ -384,7 +384,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "edge-slide"
+name = "periphery"
 version = "0.1.0"
 dependencies = [
  "eframe",
