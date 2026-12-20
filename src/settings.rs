@@ -389,3 +389,64 @@ fn segmented(ui: &mut egui::Ui, value: &mut u8, names: [&str; 3]) {
     }
 }
 
+// A drawing of the touchpad: edges and corners that are switched on light up.
+fn pad_picture(ui: &mut egui::Ui, cfg: &Config) {
+    ui.add_space(14.0);
+    let size = egui::vec2(ui.available_width(), 132.0);
+    let (area, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let pad = egui::Rect::from_center_size(area.center(), egui::vec2(214.0, 126.0));
+    let p = ui.painter();
+    p.rect_filled(pad, Rounding::same(14.0), CARD);
+    p.rect_stroke(pad, Rounding::same(14.0), Stroke::new(1.0_f32, LINE));
+
+    let lit = |on: bool| if on && cfg.enabled { ACCENT } else { OFF };
+    let (right_on, left_on) =
+        if cfg.swap_sides { (cfg.brightness, cfg.volume) } else { (cfg.volume, cfg.brightness) };
+    let inset = 9.0;
+    let gap = 30.0; // leave the corners clear
+    let bar = |a: egui::Pos2, b: egui::Pos2, on: bool| {
+        p.line_segment([a, b], Stroke::new(4.0_f32, lit(on)));
+    };
+    bar(
+        egui::pos2(pad.right() - inset, pad.top() + gap),
+        egui::pos2(pad.right() - inset, pad.bottom() - gap),
+        right_on,
+    );
+    bar(
+        egui::pos2(pad.left() + inset, pad.top() + gap),
+        egui::pos2(pad.left() + inset, pad.bottom() - gap),
+        left_on,
+    );
+    bar(
+        egui::pos2(pad.left() + gap, pad.bottom() - inset),
+        egui::pos2(pad.right() - gap, pad.bottom() - inset),
+        cfg.windows,
+    );
+    bar(
+        egui::pos2(pad.left() + gap, pad.top() + inset),
+        egui::pos2(pad.right() - gap, pad.top() + inset),
+        cfg.tabs,
+    );
+    let d = 15.0;
+    let corners = [
+        egui::pos2(pad.left() + d, pad.top() + d),
+        egui::pos2(pad.right() - d, pad.top() + d),
+        egui::pos2(pad.left() + d, pad.bottom() - d),
+        egui::pos2(pad.right() - d, pad.bottom() - d),
+    ];
+    for (pos, slot) in corners.iter().zip(&cfg.corners) {
+        p.circle_filled(*pos, 4.5, lit(!slot.is_nothing()));
+    }
+
+    // Labels inside the pad, next to each edge.
+    let label = |pos: egui::Pos2, align: egui::Align2, text: &str, on: bool| {
+        let color = if on && cfg.enabled { Color32::from_gray(215) } else { Color32::from_gray(95) };
+        p.text(pos, align, text, egui::FontId::proportional(11.0), color);
+    };
+    let (right_name, left_name) =
+        if cfg.swap_sides { ("Brightness", "Volume") } else { ("Volume", "Brightness") };
+    label(egui::pos2(pad.right() - 20.0, pad.center().y), egui::Align2::RIGHT_CENTER, right_name, right_on);
+    label(egui::pos2(pad.left() + 20.0, pad.center().y), egui::Align2::LEFT_CENTER, left_name, left_on);
+    label(egui::pos2(pad.center().x, pad.top() + 18.0), egui::Align2::CENTER_TOP, "Tabs", cfg.tabs);
+    label(egui::pos2(pad.center().x, pad.bottom() - 18.0), egui::Align2::CENTER_BOTTOM, "Windows", cfg.windows);
+}
