@@ -590,3 +590,24 @@ unsafe extern "system" fn mouse_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
     CallNextHookEx(None, code, wp, lp)
 }
 
+// The mouse hook makes every pointer move in Windows wait for this program, so
+// it is only installed while a slide or a corner tap needs it. The rest of the
+// time the pointer never passes through us.
+thread_local! {
+    static HOOK: std::cell::Cell<Option<HHOOK>> = const { std::cell::Cell::new(None) };
+}
+
+unsafe fn sync_hook() {
+    let wanted = SLIDING.load(Ordering::Relaxed) || CORNER_GUARD.load(Ordering::Relaxed);
+    let have = HOOK.get();
+    if wanted && have.is_none() {
+        let hinst = GetModuleHandleW(None).unwrap_or_default();
+        HOOK.set(SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_hook), hinst, 0).ok());
+    } else if !wanted {
+        if let Some(h) = have {
+            let _ = UnhookWindowsHookEx(h);
+            HOOK.set(None);
+        }
+    }
+}
+
