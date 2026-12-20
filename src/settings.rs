@@ -188,3 +188,71 @@ impl App {
         });
     }
 
+    fn corners(&mut self, ui: &mut egui::Ui) {
+        card(ui, "CORNER DOUBLE-TAP", |ui| {
+            for i in 0..4 {
+                if i > 0 {
+                    divider(ui);
+                }
+                let slot = &mut self.cfg.corners[i];
+                row(ui, CORNER_NAMES[i], "", |ui| {
+                    egui::ComboBox::from_id_salt(("corner", i))
+                        .width(170.0)
+                        .selected_text(slot.label())
+                        .show_ui(ui, |ui| {
+                            for a in Action::ALL {
+                                let on = *slot == Slot::Builtin(a);
+                                if ui.selectable_label(on, a.label()).clicked() {
+                                    *slot = Slot::Builtin(a);
+                                }
+                            }
+                            ui.separator();
+                            let is_keys = matches!(slot, Slot::Keys(_));
+                            if ui.selectable_label(is_keys, "Keyboard shortcut").clicked() && !is_keys {
+                                *slot = Slot::Keys(String::new());
+                            }
+                            let is_run = matches!(slot, Slot::Run(_));
+                            if ui.selectable_label(is_run, "Open app or file").clicked() && !is_run {
+                                *slot = Slot::Run(String::new());
+                            }
+                        });
+                });
+                match slot {
+                    Slot::Keys(text) => {
+                        ui.horizontal(|ui| {
+                            if self.recording == Some(i) {
+                                ui.label(RichText::new("Press the shortcut now").color(ACCENT));
+                                if ui.button("Cancel").clicked() {
+                                    self.recording = None;
+                                }
+                            } else {
+                                ui.add(
+                                    egui::TextEdit::singleline(text)
+                                        .hint_text("for example ctrl+shift+esc")
+                                        .desired_width(250.0),
+                                );
+                                if ui.button("Record").clicked() {
+                                    self.recording = Some(i);
+                                }
+                            }
+                        });
+                        if !text.trim().is_empty() && keys::parse(text).is_none() {
+                            small(ui, "That is not a shortcut I can press. Use names like ctrl, shift, alt, win, f5, tab.", WARN);
+                        } else {
+                            small(ui, "Record cannot capture the Windows key. Type it instead, like win+e.", MUTED);
+                        }
+                    }
+                    Slot::Run(text) => {
+                        ui.add(
+                            egui::TextEdit::singleline(text)
+                                .hint_text("notepad.exe, a file or folder path, or a web address")
+                                .desired_width(f32::INFINITY),
+                        );
+                        small(ui, "Arguments can follow the app name. Put a path with spaces in quotes.", MUTED);
+                    }
+                    Slot::Builtin(_) => {}
+                }
+            }
+        });
+    }
+
