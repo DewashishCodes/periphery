@@ -695,3 +695,91 @@ unsafe fn set_enabled(hwnd: HWND, toggle: bool) {
     }
 }
 
+unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match msg {
+        WM_INPUT => {
+            let now = GetMessageTime() as u32;
+            let lag = GetTickCount().wrapping_sub(now);
+            if lag > 40 {
+                debug!("handling a touch {lag} ms late");
+            }
+            if let Some(frames) = touchpad::read(HRAWINPUT(lp.0 as _)) {
+                // try_borrow: if a touch somehow arrives while another is still being
+                // handled, skip it instead of crashing.
+                STATE.with(|cell| {
+                    if let Ok(mut guard) = cell.try_borrow_mut() {
+                        if let Some(s) = guard.as_mut() {
+                            for contacts in &frames {
+                                on_frame(s, contacts, now);
+                            }
+                        }
+                    }
+                });
+            }
+        }
+        WM_CORNER_ACTION => {
+            let slot = STATE.with_borrow(|s| s.as_ref().map(|s| s.cfg.corners[wp.0.min(3)].clone()));
+            if let Some(slot) = slot {
+                run_slot(&slot);
+            }
+        }
+        WM_RELOAD => {
+            // The settings window saved a change.
+            STATE.with_borrow_mut(|s| {
+                if let Some(s) = s {
+                    s.cfg = Config::load();
+                }
+            });
+            set_enabled(hwnd, false);
+        }
+        WM_TRAY => {
+            let event = lp.0 as u32;
+            if event == WM_LBUTTONUP {
+                open_settings();
+            } else if event == WM_RBUTTONUP {
+                // Read the setting first: the menu runs its own message loop, and
+                // touches keep arriving while it is open.
+                let enabled = STATE.with_borrow(|s| s.as_ref().map_or(true, |s| s.cfg.enabled));
+                match show_menu(hwnd, enabled) {
+                    CMD_ENABLED => set_enabled(hwnd, true),
+                    CMD_SETTINGS => open_settings(),
+                    CMD_QUIT => {
+                        let _ = DestroyWindow(hwnd);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        WM_TIMER if osd::on_timer(wp.0) => {}
+        WM_TIMER => {
+            let _ = KillTimer(hwnd, wp.0);
+            debug!("timer {} fired", wp.0);
+            STATE.with_borrow_mut(|s| {
+                let Some(s) = s else { return };
+                match wp.0 {
+                    TIMER_SINGLE_TAP => settle_single_tap(s),
+                    // Keep guarding if a new corner touch has already started.
+                    TIMER_GUARD_OFF if !matches!(s.mode, Mode::Pending { corner: Some(_), .. }) => {
+                        release_guard(false)
+                    }
+                    _ => {}
+                }
+            });
+        }
+        WM_DESTROY => {
+            tray(hwnd, NIM_DELETE, false);
+            PostQuitMessage(0);
+        }
+        _ => {
+            // Explorer restarted: put the tray icon back.
+            if msg != 0 && msg == TASKBAR_CREATED.load(Ordering::Relaxed) {
+                let enabled =
+                    STATE.with_borrow(|s| s.as_ref().map(|s| s.cfg.enabled)).unwrap_or(true);
+                tray(hwnd, NIM_ADD, enabled);
+            }
+        }
+    }
+    sync_hook();
+    DefWindowProcW(hwnd, msg, wp, lp)
+}
+
