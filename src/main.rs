@@ -331,3 +331,58 @@ unsafe fn settle_single_tap(s: &mut State) {
     }
 }
 
+// ---- slides ----
+
+fn modifier(kind: Kind) -> Option<VIRTUAL_KEY> {
+    match kind {
+        Kind::Windows => Some(VK_MENU), // Alt
+        Kind::Tabs => Some(VK_CONTROL),
+        _ => None,
+    }
+}
+
+unsafe fn begin_slide(s: &mut State, kind: Kind, at: (f32, f32)) {
+    s.mode = Mode::Active(kind);
+    s.start = at; // measure from here so nothing jumps
+    s.steps_sent = 0;
+    s.last_y = at.1;
+    s.slide_right = at.0 > 0.5;
+    s.volume = None;
+    s.last_level = match kind {
+        Kind::Volume => {
+            // Looked up at every slide, so it follows a change of output device.
+            s.volume = speaker();
+            let now = s.volume.as_ref().and_then(|v| v.GetMasterVolumeLevelScalar().ok());
+            now.map_or(-1, |v| (v * 100.0).round() as i32)
+        }
+        Kind::Brightness => get_brightness().unwrap_or(-1),
+        _ => -1,
+    };
+    s.level = s.last_level as f32;
+    if matches!(kind, Kind::Volume | Kind::Brightness) {
+        if s.last_level < 0 {
+            // No speaker, or a screen whose brightness we cannot set: leave the
+            // touch alone so the pointer keeps moving.
+            s.volume = None;
+            s.mode = Mode::Ignored;
+            return;
+        }
+        osd::show(kind == Kind::Volume, s.last_level, s.slide_right);
+    }
+    SLIDING.store(s.cfg.hold_pointer, Ordering::Relaxed);
+    // Hold Alt or Ctrl for the whole slide, like holding it on the keyboard.
+    if let Some(m) = modifier(kind) {
+        send(&[key(m, false)]);
+    }
+}
+
+unsafe fn end_touch(s: &mut State) {
+    if let Mode::Active(kind) = s.mode {
+        if let Some(m) = modifier(kind) {
+            send(&[key(m, true)]); // letting go picks the window or tab
+        }
+        osd::release();
+    }
+    SLIDING.store(false, Ordering::Relaxed);
+}
+
