@@ -66,3 +66,24 @@ const CMD_ENABLED: u32 = 1;
 const CMD_SETTINGS: u32 = 2;
 const CMD_QUIT: u32 = 3;
 
+// ---- shared with the mouse hook ----
+
+// While true, pointer movement is swallowed so the cursor stays put.
+static SLIDING: AtomicBool = AtomicBool::new(false);
+// While true, tap clicks are swallowed (a corner tap may become a double-tap).
+static CORNER_GUARD: AtomicBool = AtomicBool::new(false);
+// Which clicks were swallowed: bit 1 = button down, bit 2 = button up.
+static SWALLOWED: AtomicU32 = AtomicU32::new(0);
+// Set by --debug: print what each touch was understood as.
+static DEBUG: AtomicBool = AtomicBool::new(false);
+// Message Windows sends when the taskbar restarts and the tray icon must be re-added.
+static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
+
+macro_rules! debug {
+    ($($arg:tt)*) => {
+        if DEBUG.load(Ordering::Relaxed) {
+            eprintln!($($arg)*);
+        }
+    };
+}
+
