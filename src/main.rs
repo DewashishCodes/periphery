@@ -568,3 +568,25 @@ unsafe fn on_frame(s: &mut State, contacts: &[(f32, f32)], now: u32) {
     }
 }
 
+unsafe extern "system" fn mouse_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if code >= 0 {
+        let info = &*(lp.0 as *const MSLLHOOKSTRUCT);
+        let injected = info.flags & 1 != 0; // our own replayed clicks pass through
+        let msg = wp.0 as u32;
+        if msg == WM_MOUSEMOVE && SLIDING.load(Ordering::Relaxed) {
+            return LRESULT(1); // swallow: pointer holds still during a slide
+        }
+        if !injected && CORNER_GUARD.load(Ordering::Relaxed) {
+            if msg == WM_LBUTTONDOWN {
+                SWALLOWED.fetch_or(1, Ordering::Relaxed);
+                return LRESULT(1);
+            }
+            if msg == WM_LBUTTONUP && SWALLOWED.load(Ordering::Relaxed) & 1 != 0 {
+                SWALLOWED.fetch_or(2, Ordering::Relaxed);
+                return LRESULT(1);
+            }
+        }
+    }
+    CallNextHookEx(None, code, wp, lp)
+}
+
