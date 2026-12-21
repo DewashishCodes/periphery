@@ -3,9 +3,13 @@
 // is told to reload.
 
 use eframe::egui::{self, Color32, RichText, Rounding, Stroke};
-use windows::core::{w, HSTRING, PCWSTR};
+use windows::core::{w, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
 use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::Controls::Dialogs::{
+    GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_NOCHANGEDIR,
+    OFN_NODEREFERENCELINKS, OPENFILENAMEW,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE,
 };
@@ -190,6 +194,8 @@ impl App {
 
     fn corners(&mut self, ui: &mut egui::Ui) {
         card(ui, "CORNER DOUBLE-TAP", |ui| {
+            small(ui, "Each corner can open any app, file or web address, press a keyboard shortcut, or run a built-in action.", MUTED);
+            ui.add_space(4.0);
             for i in 0..4 {
                 if i > 0 {
                     divider(ui);
@@ -200,20 +206,21 @@ impl App {
                         .width(170.0)
                         .selected_text(slot.label())
                         .show_ui(ui, |ui| {
+                            // The user's own actions come first so they are not missed.
+                            let is_run = matches!(slot, Slot::Run(_));
+                            if ui.selectable_label(is_run, "Open app or file").clicked() && !is_run {
+                                *slot = Slot::Run(String::new());
+                            }
+                            let is_keys = matches!(slot, Slot::Keys(_));
+                            if ui.selectable_label(is_keys, "Keyboard shortcut").clicked() && !is_keys {
+                                *slot = Slot::Keys(String::new());
+                            }
+                            ui.separator();
                             for a in Action::ALL {
                                 let on = *slot == Slot::Builtin(a);
                                 if ui.selectable_label(on, a.label()).clicked() {
                                     *slot = Slot::Builtin(a);
                                 }
-                            }
-                            ui.separator();
-                            let is_keys = matches!(slot, Slot::Keys(_));
-                            if ui.selectable_label(is_keys, "Keyboard shortcut").clicked() && !is_keys {
-                                *slot = Slot::Keys(String::new());
-                            }
-                            let is_run = matches!(slot, Slot::Run(_));
-                            if ui.selectable_label(is_run, "Open app or file").clicked() && !is_run {
-                                *slot = Slot::Run(String::new());
                             }
                         });
                 });
@@ -243,11 +250,20 @@ impl App {
                         }
                     }
                     Slot::Run(text) => {
-                        ui.add(
-                            egui::TextEdit::singleline(text)
-                                .hint_text("notepad.exe, a file or folder path, or a web address")
-                                .desired_width(f32::INFINITY),
-                        );
+                        ui.horizontal(|ui| {
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.button("Browse…").clicked() {
+                                    if let Some(path) = browse() {
+                                        *text = path;
+                                    }
+                                }
+                                ui.add(
+                                    egui::TextEdit::singleline(text)
+                                        .hint_text("notepad.exe, a file or folder path, or a web address")
+                                        .desired_width(f32::INFINITY),
+                                );
+                            });
+                        });
                         small(ui, "Arguments can follow the app name. Put a path with spaces in quotes.", MUTED);
                     }
                     Slot::Builtin(_) => {}
@@ -328,6 +344,34 @@ impl App {
 }
 
 // ---- small building blocks ----
+
+// Shows the Windows file picker. Gives the chosen path, in quotes if it has
+// spaces so that arguments can be typed after it.
+fn browse() -> Option<String> {
+    let filter: Vec<u16> = "Apps and shortcuts\0*.exe;*.lnk;*.bat;*.cmd\0All files\0*.*\0\0"
+        .encode_utf16()
+        .collect();
+    let mut file = [0u16; 1024];
+    unsafe {
+        let owner = FindWindowW(PCWSTR::null(), &HSTRING::from(SETTINGS_TITLE)).unwrap_or_default();
+        let mut ofn = OPENFILENAMEW {
+            lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
+            hwndOwner: owner,
+            lpstrFilter: PCWSTR(filter.as_ptr()),
+            lpstrFile: PWSTR(file.as_mut_ptr()),
+            nMaxFile: file.len() as u32,
+            // Keep a picked shortcut as it is, so its own arguments still apply.
+            Flags: OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_NODEREFERENCELINKS,
+            ..Default::default()
+        };
+        if !GetOpenFileNameW(&mut ofn).as_bool() {
+            return None; // cancelled
+        }
+    }
+    let len = file.iter().position(|&c| c == 0).unwrap_or(file.len());
+    let path = String::from_utf16_lossy(&file[..len]);
+    Some(if path.contains(' ') { format!("\"{path}\"") } else { path })
+}
 
 fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(12.0);
