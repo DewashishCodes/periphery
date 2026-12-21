@@ -50,7 +50,8 @@ Each corner can do one of these:
   play or pause, show the desktop, lock the screen, or open the Claude desktop
   app.
 - **A keyboard shortcut** that you type or record, such as `ctrl+shift+esc`.
-- **Open something:** an app, a file, a folder or a web address.
+- **Open something:** an app, a file, a folder or a web address. Type it, or
+  click **Browse** to pick an app or file.
 
 When you first run Periphery, the top left corner opens Terminal, the top right
 takes a screenshot and the bottom right opens Task View. The bottom left does
